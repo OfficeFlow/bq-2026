@@ -7142,8 +7142,8 @@ SC.duos = {
     S.alleStaat('');
     laag(`<div class="onderbalk"><span class="ob-klein">Duo ${i + 1} van ${N}</span><h2 class="ob-naam folie">${esc(d.naam)}</h2></div>`);
     const naamVan = (k) => (MENSEN[d.spelers[k]] ? MENSEN[d.spelers[k]].naam : 'Gast');
-    const naamtag = (k) => { if (MENSEN[d.spelers[k]]) labels.maak(`<div class="naamtag"><b>${esc(MENSEN[d.spelers[k]].naam)}</b><span>${lengteTekst(d.spelers[k])}</span></div>`, () => S.anker('kop' + k, id), 'intro', { dy: -24 }); };
-    const balk = (klein, groot) => { const a = $('#laag .ob-klein'), b = $('#laag .ob-naam'); if (a) a.textContent = klein; if (b) b.textContent = groot; };
+    const naamtag = (k) => { if (MENSEN[d.spelers[k]]) labels.maak(`<div class="naamtag"><b>${esc(MENSEN[d.spelers[k]].naam)}</b></div>`, () => S.anker('kop' + k, id), 'intro', { dy: -24 }); };
+    const balk = (klein, groot) => { const a = $('#laag .ob-klein'), b = $('#laag .ob-naam'); if (a) { a.textContent = klein; a.style.display = klein ? '' : 'none'; } if (b) b.textContent = groot; };
     sr(`Duo ${i + 1}: ${d.naam}.`);
     if (!c.animeer) {
       S.duoZicht(id, true); S.opPlek(id);
@@ -7155,7 +7155,7 @@ SC.duos = {
     S.focus(null); S.licht('feest'); S.publiek(2.2);
     // één persoon komt uit de tunnel, met zijn naam erbij, en loopt naar de tafel van zijn duo
     const binnen = (k) => {
-      balk(`Duo ${i + 1} van ${N}: ${d.naam}`, naamVan(k));
+      balk('', naamVan(k));   // tijdens het binnenlopen alleen de naam
       S.shot('tunnel', 1.2); S.tunnelShow(k === 0);
       geluid.zoef(); later(400, () => { geluid.applaus(3, 0.85); geluid.juich(2, 0.6); });
       naamtag(k);
