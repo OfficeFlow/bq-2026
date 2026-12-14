@@ -664,6 +664,7 @@ button { font: inherit; }
       <dt><kbd>F</kbd></dt><dd>Volledig scherm aan of uit.</dd>
       <dt><kbd>M</kbd></dt><dd>Geluid aan of uit.</dd>
       <dt><kbd>Q</kbd></dt><dd>Lichtere beeldkwaliteit als de laptop het zwaar heeft.</dd>
+      <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Tijdens de pauze: een minuut erbij of eraf op de klok.</dd>
       <dt><kbd>H</kbd></dt><dd>Dit overzicht.</dd>
     </dl>
     <p style="margin:16px 0 0;font:500 16px/1.4 var(--tekst)">Mark kijkt de open antwoorden na op zijn telefoon. De show wacht daarop en gaat dan zelf verder. Bij de BN'ers maakt Spatie de foto een stap scherper.</p>
@@ -7793,10 +7794,166 @@ SC.eind = {
     S.shot('totaal', c.animeer ? 3 : 1.2); S.licht(c.animeer ? 'feest' : 'show'); S.publiek(2.4);
     laag(`<div class="waas midden"></div>${middenKaart('Einduitslag', 'De fiches zijn geteld', 'Wie heeft de bank laten springen? De kamelenrace beslist.')}<div class="onder"><a class="knop-goud" href="./?finale">Start de kamelenrace</a></div>`);
     S.alleStaat('zwaai'); S.schermen.tekst('Einduitslag', 'De fiches zijn geteld');
+    const knop = $('#laag .knop-goud'); if (knop) knop.addEventListener('click', () => sessie.set('bq_show_finale', '1'));
     if (c.animeer) { geluid.boom(); flits(); S.pyro('vlam'); S.confettiKanon(380); geluid.juich(4, 1.2); }
     sr('De fiches zijn geteld. Start de kamelenrace.');
   },
-  spatie() { location.href = './?finale'; return true; },
+  spatie() { if (sessie.get('bq_show_finale')) return false; sessie.set('bq_show_finale', '1'); location.href = './?finale'; return true; },
+};
+
+/* ---------- extra: pauze, prijzen en huldiging ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+.pauze { position: absolute; left: 110px; top: 110px; width: 1000px; animation: zachtIn .8s both; }
+.pauze h1 { margin: 20px 0 0; font: italic 900 128px/1 var(--show); padding-bottom: 8px; color: #F6E7C1; text-shadow: 0 4px 0 rgba(58, 30, 0, .55), 0 0 40px rgba(233, 185, 73, .3); }
+.pauze-klok { margin-top: 6px; font: 900 250px/1 var(--tekst); letter-spacing: -6px; font-variant-numeric: tabular-nums; padding-bottom: 14px; color: #F2C860; text-shadow: 0 6px 0 rgba(58, 30, 0, .55), 0 0 60px rgba(233, 185, 73, .35); }
+.pauze p { margin: 14px 0 0; font: 600 36px/1.3 var(--tekst); color: rgba(245, 234, 210, .94); text-shadow: 0 2px 12px #000; }
+.pauze-stand { position: absolute; right: 110px; top: 140px; width: 600px; padding: 34px 42px 26px; animation: kaartIn .85s cubic-bezier(.2, .9, .25, 1.12) .2s both; }
+.pauze-stand h2 { margin: 0 0 14px; font: italic 900 52px/1 var(--show); }
+.ps-rij { display: flex; align-items: center; gap: 16px; padding: 12px 0; border-top: 1px solid rgba(70, 45, 10, .2); font: 700 32px/1.1 var(--tekst); }
+.ps-rij b { width: 38px; font: italic 900 40px/1 var(--show); color: #8C5E16; }
+.ps-rij i { width: 20px; height: 20px; border-radius: 50%; background: var(--c); flex: none; box-shadow: 0 0 0 2px rgba(0, 0, 0, .15); }
+.ps-rij span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ps-rij em { font-style: normal; font-weight: 800; }
+</style>`);
+const lijstTekst = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' en ' + a[a.length - 1] : a[0] || '');
+const saldoVan = (id) => Math.max(0, teamS(id).fiches);
+function ranglijst() {
+  const rang = DUOS.map((d) => d.id).sort((a, b) => saldoVan(b) - saldoVan(a) || a - b), plek = {};
+  let vorige = null, p = 0;
+  rang.forEach((id, i) => { if (vorige === null || saldoVan(id) !== saldoVan(vorige)) p = i + 1; plek[id] = p; vorige = id; });
+  return { rang, plek };
+}
+const spelersVan = (d) => lijstTekst((d.spelers || []).map((k) => (MENSEN[k] ? MENSEN[k].naam : '')).filter(Boolean));
+
+// Pauze: een grote aftelklok (standaard 10 minuten) met de tussenstand ernaast. Plus en min: een minuut erbij of eraf.
+const PAUZE_MIN = 10;
+SC.pauze = {
+  fasen: ['pauze'],
+  eind() { return +sessie.get('bq_show_pauze_eind') || 0; },
+  toon(sc, f, c) {
+    kop(null); S.focus(null); iedereenThuis(); plakkatenWeg(); lampen(); zetTafel({}); labels.wis('rang');
+    if (c.animeer && this.eind() < Date.now()) sessie.set('bq_show_pauze_eind', String(Date.now() + PAUZE_MIN * 60000));
+    if (!this.eind()) sessie.set('bq_show_pauze_eind', String(Date.now() + PAUZE_MIN * 60000));
+    S.orbit(true); S.licht('show'); S.publiek(0.5); S.alleStaat('');
+    const { rang, plek } = ranglijst();
+    const stand = rang.map((id) => { const d = DUO(id); return `<div class="ps-rij"><b>${plek[id]}</b><i style="--c:${d.kleur}"></i><span>${esc(d.naam)}</span><em>${saldoVan(id)}</em></div>`; }).join('');
+    laag(`<div class="waas donker"></div><div class="pauze"><span class="gok-label">Pauze</span><h1>Even pauze</h1><div class="pauze-klok" id="pauze-klok"></div><p id="pauze-tekst">We gaan zo verder. Tijd voor een drankje.</p></div>${rang.length ? `<div class="pauze-stand porselein">${HOEKEN}<h2>Tussenstand</h2>${stand}</div>` : ''}`);
+    S.schermen.tekst('Pauze', 'We gaan zo verder');
+    if (c.animeer) { geluid.open(); geluid.applaus(2, 0.6); }
+    // een paar spelers maken een praatje of dansen even
+    const kies = DUOS.slice().sort(() => Math.random() - 0.5).slice(0, Math.min(2, DUOS.length));
+    kies.forEach((d, i) => later(2500 + i * 4000, () => S.duoStaat(d.id, i ? 'dans' : 'denkt', 0.3)));
+    this.klaar = this.eind() <= Date.now();
+    this.lus = (this.lus || 0) + 1; this.tik(this.lus);
+    sr('Pauze. We gaan zo verder.');
+  },
+  tik(lus) {
+    const el = $('#pauze-klok'); if (!el || lus !== this.lus) return;
+    const rest = Math.max(0, Math.round((this.eind() - Date.now()) / 1000));
+    el.textContent = `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`;
+    if (rest === 0 && !this.klaar) {
+      this.klaar = true;
+      const t = $('#pauze-tekst'); if (t) t.textContent = 'Iedereen weer aan tafel. We gaan verder!';
+      geluid.boom(); geluid.juich(2.5, 0.8); S.alleStaat('zwaai'); S.publiek(1.6);
+    }
+    later(500, () => this.tik(lus));
+  },
+  pas(sec) {
+    const nu = Date.now(), eind = Math.max(nu, this.eind()) + sec * 1000;
+    sessie.set('bq_show_pauze_eind', String(Math.max(nu, eind)));
+    if (sec > 0) this.klaar = false;
+    const el = $('#pauze-klok'); if (el) { const rest = Math.max(0, Math.round((this.eind() - Date.now()) / 1000)); el.textContent = `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`; }
+    geluid.klik();
+  },
+};
+
+// Prijzen voor de opvallendste duo's van de avond, één per stap. De winnaar komt in beeld en reageert.
+const PRIJZEN = [
+  { id: 'gokker', titel: 'De Grote Gokker', waarde: (t) => (DB ? DB.inz : []).filter((x) => x.t === t).reduce((s, x) => s + (x.i || 0), 0), tekst: (n) => `${n} ${n === 1 ? 'fiche' : 'fiches'} ingezet`, staat: 'juich', geen: 'Niemand durfde iets in te zetten.' },
+  { id: 'slim', titel: 'Het Slimste Duo', waarde: (t) => (DB ? DB.inz : []).filter((x) => x.t === t && x.s === 'goed').length, tekst: (n) => `${n} ${n === 1 ? 'goed antwoord' : 'goede antwoorden'}`, staat: 'dans', geen: 'Geen enkel goed antwoord vanavond.' },
+  { id: 'dorst', titel: 'De Dorstigste', waarde: (t) => (DB ? DB.inz : []).filter((x) => x.t === t && x.sh === true).length, tekst: (n) => `${n} ${n === 1 ? 'shotje' : 'shotjes'}`, staat: 'shot', geen: 'Niemand hoefde een shotje. Wat een brave tafel.' },
+  { id: 'duel', titel: 'De Duelkoning', waarde: (t) => ((DB && DB.duels) || []).filter((d) => d.winnaar === t).length, tekst: (n) => `${n} ${n === 1 ? 'duel' : 'duels'} gewonnen`, staat: 'juich', geen: 'Er is vanavond geen duel gewonnen.' },
+  { id: 'sukkel', titel: 'De Sukkelprijs', waarde: (t) => (DB ? DB.inz : []).filter((x) => x.t === t && x.s === 'fout').length, tekst: (n) => `${n} foute antwoorden`, staat: 'sip', geen: 'Niemand had iets fout. Dat geloven we niet.' },
+];
+SC.prijzen = {
+  fasen: ['intro', ...PRIJZEN.map((p) => p.id)],
+  winnaars(p) {
+    const w = DUOS.map((d) => ({ id: d.id, n: p.waarde(d.id) }));
+    const max = Math.max(0, ...w.map((x) => x.n));
+    return { max, ids: max > 0 ? w.filter((x) => x.n === max).map((x) => x.id) : [] };
+  },
+  toon(sc, f, c) {
+    kop(null); iedereenThuis(); plakkatenWeg(); lampen(); zetTafel({}); labels.wis('rang'); S.alleStaat('');
+    if (f === 'intro') {
+      S.focus(null); S.shot('totaal', c.animeer ? 2.2 : 1); S.licht('show'); S.publiek(1.2);
+      laag(`<div class="waas midden"></div>${middenKaart('Voor de uitslag', 'De prijzen van de avond', `${PRIJZEN.length} prijzen voor de opvallendste duo's.`)}`);
+      S.schermen.tekst('De prijzen', 'Voor de opvallendste duo\'s');
+      if (c.animeer) { geluid.open(); geluid.applaus(2, 0.7); }
+      sr('De prijzen van de avond.');
+      return;
+    }
+    const p = PRIJZEN.find((x) => x.id === f), nr = PRIJZEN.indexOf(p) + 1, { max, ids } = this.winnaars(p);
+    const namen = lijstTekst(ids.map((id) => DUO(id).naam));
+    const balk = (wie) => laag(`<div class="onderbalk"><span class="ob-klein">Prijs ${nr} van ${PRIJZEN.length}</span><h2 class="ob-naam folie">${esc(p.titel)}</h2>${wie ? `<p class="ob-tekst">${wie}</p>` : ''}</div>`);
+    const onthul = () => {
+      if (!ids.length) { S.focus(null); S.shot('totaal', 1.4); balk(esc(p.geen)); S.alleStaat('oeh'); if (c.animeer) geluid.oeh(); return; }
+      S.focus(ids, { dim: 0.55 });
+      S.shot(ids.length === 1 ? 'duo:' + ids[0] : 'totaal', c.animeer ? 1.6 : 0.8);
+      balk(`${esc(namen)}: ${esc(p.tekst(max))}`);
+      ids.forEach((id) => S.duoStaat(id, p.staat, 0.2));
+      if (!c.animeer) return;
+      if (p.staat === 'sip') { geluid.oeh(); later(2600, () => ids.forEach((id) => S.duoStaat(id, 'ja'))); later(800, () => geluid.applaus(2.5, 0.8)); }
+      else { geluid.jackpot(); geluid.applaus(3, 0.9); ids.forEach((id) => S.confettiRegen(id, 170)); S.publiek(2.2); later(3500, () => S.publiek(1)); }
+    };
+    S.schermen.tekst(p.titel, ids.length ? namen : '');
+    sr(`${p.titel}: ${ids.length ? namen + ', ' + p.tekst(max) : p.geen}`);
+    if (!c.animeer) { onthul(); return; }
+    // eerst de prijs, dan na een roffel de winnaar
+    S.focus(null); S.shot('totaal', 1.4); S.licht('spanning'); balk(''); geluid.trom(2);
+    later(2300, () => { S.licht('show'); onthul(); });
+  },
+};
+
+// Huldiging na de kamelenrace: het winnende duo loopt naar het podium bij het rad, met confetti en vuurwerk.
+const PODIUM = { pos: [3.4, 2.7, -8.3], doel: [0, 1.75, -12.1], fov: 44, bloom: 0.5 };
+SC.huldiging = {
+  fasen: ['podium'],
+  toon(sc, f, c) {
+    kop(null); plakkatenWeg(); lampen(); zetTafel({}); labels.wis('rang'); iedereenThuis(); S.alleStaat('');
+    const { rang, plek } = ranglijst();
+    if (!rang.length) { laag(middenKaart('Huldiging', 'Er zit nog niemand aan tafel', '')); return; }
+    const top = rang.filter((id) => plek[id] === 1), g = geldig();
+    const namen = lijstTekst(top.map((id) => DUO(id).naam));
+    const wieTekst = top.length === 1 ? `${spelersVan(DUO(top[0]))}, met ${saldoVan(top[0])} fiches` : `Gedeeld, met ${saldoVan(top[0])} fiches`;
+    const balk = () => laag(`<div class="onderbalk"><span class="ob-klein">${top.length > 1 ? 'De winnaars' : 'De winnaars'} van Casino Boedapest</span><h2 class="ob-naam folie">${esc(namen)}</h2><p class="ob-tekst">${esc(wieTekst)}</p></div>`);
+    const anderen = () => rang.forEach((id) => {
+      if (plek[id] === 1) return;
+      if (plek[id] <= 3) labels.maak(`<div class="rang"><b>${plek[id]}</b></div>`, () => S.anker('boven', id), 'rang', { dy: 10 });
+      S.duoStaat(id, plek[id] <= 3 ? 'ja' : 'zwaai', 0.4);
+    });
+    const feest = () => {
+      S.licht('feest'); top.forEach((id) => S.duoStaat(id, 'juich', 0.1)); balk(); anderen();
+      S.mark.zet('juich'); S.jesse.zet('juich');
+      if (!c.animeer) return;
+      geluid.jackpot(); geluid.juich(5, 1.3); geluid.applaus(6, 1); S.confettiKanon(420); S.pyro('vlam'); S.pyro('fontein', [0, 1]); S.publiek(2.8);
+      top.forEach((id) => S.confettiRegen(id, 300));
+      later(6000, () => S.publiek(1.6));
+    };
+    S.schermen.tekst('Winnaars', namen);
+    sr(`De winnaars van Casino Boedapest: ${namen}.`);
+    if (top.length === 1) {
+      const id = top[0];
+      S.focus([id], { dim: 0.6 }); S.spotRad(true);
+      if (!c.animeer) { S.zetBijRad(id); S.shot(PODIUM, 1); feest(); return; }
+      S.licht('spanning'); S.shot('duo:' + id, 1.4); geluid.trom(3); S.publiek(1.6);
+      later(1700, g(() => { S.duoStaat(id, 'zwaai', 0.2); S.naarRad(id); S.shot('radVer', 5.6); geluid.applaus(5, 0.8); }));
+      later(7400, g(() => { S.shot(PODIUM, 2.2); feest(); }));
+    } else {
+      S.focus(top, { dim: 0.6 }); S.shot('totaal', c.animeer ? 2 : 1);
+      if (c.animeer) { geluid.trom(2); later(2200, g(feest)); } else feest();
+    }
+  },
+  weg() { S.spotRad(false); },
 };
 
 /* ---------- motor ---------- */
@@ -7804,7 +7961,9 @@ let SCRIPT = [], STAPPEN = [], pos = -1, bezig = false, pollBelofte = null;
 const fasenVan = (sc) => { const f = SC[sc.type].fasen; return typeof f === 'function' ? f(sc) : f; };
 function bouwScript() {
   const s = [{ type: 'lobby' }, { type: 'opkomst' }, { type: 'welkom' }, { type: 'regels' }, { type: 'duos' }];
-  [...new Set(VR.map((v) => v.ronde))].forEach((r) => {
+  const rondes = [...new Set(VR.map((v) => v.ronde))];
+  const pauzeNa = rondes.includes('Ronde 4') ? 'Ronde 4' : rondes.filter((r) => r !== 'Finale')[Math.floor((rondes.filter((r) => r !== 'Finale').length - 1) / 2)];
+  rondes.forEach((r, k) => {
     if (r === 'Finale') s.push({ type: 'stand', titel: 'Stand voor de finale', sub: 'Onthoud goed hoeveel je hebt. Je gaat het nodig hebben.' });
     s.push({ type: 'ronde', ronde: r });
     const gok = gokVan(r);
@@ -7812,8 +7971,13 @@ function bouwScript() {
     rondeVragen(r).forEach((q) => s.push({ type: 'vraag', ronde: r, vid: q.id }));
     if (gok) s.push({ type: 'afrekening', ronde: r, vid: gok.id });
     if (r === 'Ronde 4') { s.push({ type: 'stand', titel: 'Tussenstand', sub: 'Na ronde 4', rad: true }); s.push({ type: 'rad', key: 'na-ronde-4' }); }
+    // na elke andere ronde een korte tussenstand (niet vlak voor de finale: daar komt al een stand)
+    else if (r !== 'Finale' && k + 1 < rondes.length && rondes[k + 1] !== 'Finale') s.push({ type: 'stand', titel: 'Tussenstand', sub: 'Na ' + r.toLowerCase() });
+    if (r === pauzeNa) s.push({ type: 'pauze' });
   });
+  s.push({ type: 'prijzen' });
   s.push({ type: 'eind' });
+  s.push({ type: 'huldiging' });
   return s;
 }
 // De stappen hangen af van het aantal duo's (voorstelrondje). Houd de huidige stap vast als er een duo bij komt.
@@ -8040,9 +8204,16 @@ async function start() {
     const i = SCRIPT.findIndex((sc) => sc.vid === DB.vraag_id && (sc.type === 'vraag' || sc.type === 'gok'));
     if (i >= 0) begin = STAPPEN.findIndex((s) => s.i === i);
   }
+  // terug van de kamelenrace (show.html?huldiging): door naar de huldiging
+  let huldigNu = false;
+  if (/[?&]huldiging/.test(location.search)) {
+    const k = STAPPEN.findIndex((s) => SCRIPT[s.i].type === 'huldiging');
+    if (k >= 0) { begin = k; huldigNu = true; }
+    try { history.replaceState(null, '', location.pathname); } catch (x) { /* geen geschiedenis */ }
+  }
   gestart = true; $('#b-wis').hidden = false;
   window.SHOW = { naar, S, get STAPPEN() { return STAPPEN; }, SCRIPT, get DB() { return DB; }, get pos() { return pos; }, volgende };
-  await naar(Math.max(0, Math.min(begin, STAPPEN.length - 1)), false);
+  await naar(Math.max(0, Math.min(begin, STAPPEN.length - 1)), huldigNu);
   const duelOpen = DB.duels && DB.duels.find((d) => d.fase === 'open');
   if (duelOpen) { DUELNU = duelOpen.id; duelGezien = ''; toonDuel(false); }
   setInterval(() => { if (!bezig && !document.hidden) ververs(); }, 1000);
@@ -8093,6 +8264,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'f' || k === 'F') volledig();
   else if (k === 'h' || k === 'H' || k === '?') hulp(true);
   else if (k === 'q' || k === 'Q') { KWALITEIT = KWALITEIT === 1 ? 0.6 : 1; pas(); }
+  else if ((k === '+' || k === '=' || k === '-' || k === '_') && huidig() && huidig().sc.type === 'pauze') { e.preventDefault(); SC.pauze.pas(k === '-' || k === '_' ? -60 : 60); }
 });
 stage.addEventListener('click', (e) => {
   const v = e.target.closest('video'); if (v) { try { v.currentTime = 0; } catch (x) { /* nog niet geladen */ } v.play().catch(() => {}); return; }

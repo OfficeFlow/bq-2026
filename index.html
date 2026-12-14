@@ -240,10 +240,11 @@ function standStart() {
     app.innerHTML = `<div class="st-titel">${FINALE ? "EINDUITSLAG" : "DE STAND"}</div><div class="st-lijst">${r.map((t, i) => `<div class="st-plek ${t.plek === 1 ? "een" : ""}" id="p${i}"><span class="nr">${t.plek}</span><span class="nm">${esc(t.naam)}</span><span>${t.n} fiches</span></div>`).join("")}</div>`;
     for (let i = r.length - 1; i >= 0; i--) { await wacht(i === 0 ? 1800 : 1100); document.getElementById("p" + i).classList.add("zichtbaar"); }
     munten(FINALE ? 18 : 8);
+    if (FINALE) app.insertAdjacentHTML("beforeend", `<div class="st-sub" style="margin-top:3vh">Spatie of klik: naar de huldiging</div>`);
   }
   async function verder() {
     if (bezigS) return; bezigS = true;
-    try { if (FINALE) { if (stap === 0) { stap = 1; await opstellen(); } else if (stap === 1) { stap = 2; await race(); } else if (stap === 2) { stap = 3; await ranglijst(); } else begin(); } else if (stap === 0) { stap = 1; await stapels(); } else if (stap === 1) { stap = 2; await ranglijst(); } else begin(); }
+    try { if (FINALE) { if (stap === 0) { stap = 1; await opstellen(); } else if (stap === 1) { stap = 2; await race(); } else if (stap === 2) { stap = 3; await ranglijst(); } else { location.href = "show.html?huldiging"; return; } } else if (stap === 0) { stap = 1; await stapels(); } else if (stap === 1) { stap = 2; await ranglijst(); } else begin(); }
     catch (e) { app.innerHTML = `<div class="st-titel" style="margin-top:30vh">Geen verbinding</div><div class="st-sub">${esc(e.message)}. Spatie om opnieuw te proberen.</div>`; stap = 0; }
     bezigS = false;
   }
