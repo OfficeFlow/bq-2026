@@ -6456,6 +6456,11 @@ const geluid = (() => {
     oeh() { zwel(1.7, 430, 3, 0.13, 0, 'bandpass', 0.3); toon(196, 1.6, 'sawtooth', 0.022, 0, 0.8); toon(247, 1.5, 'sawtooth', 0.018, 0.02, 0.78); },
     glas() { toon(2637, 0.35, 'sine', 0.07); toon(3951, 0.25, 'sine', 0.04, 0.015); toon(5274, 0.2, 'sine', 0.02, 0.03); },
     flap() { geruis(0.07, 900, 1.2, 0.22); toon(320, 0.08, 'triangle', 0.05); },
+    hart(t0 = 0, s = 1) { toon(62, 0.17, 'sine', 0.6 * s, t0, 0.7); toon(124, 0.1, 'triangle', 0.16 * s, t0, 0.6); toon(55, 0.22, 'sine', 0.42 * s, t0 + 0.18, 0.7); toon(110, 0.12, 'triangle', 0.1 * s, t0 + 0.18, 0.6); },
+    bel(n = 3) { for (let i = 0; i < n; i++) { const t = i * 0.3; toon(1318.5, 1.3, 'sine', 0.16, t); toon(1975.5, 0.9, 'sine', 0.09, t); toon(2637, 0.6, 'triangle', 0.05, t); toon(3322, 0.35, 'sine', 0.03, t); geruis(0.03, 4200, 3, 0.16, t); } },
+    teltik(hoog = false) { toon(hoog ? 1760 : 1175, 0.08, 'square', 0.075); geruis(0.02, 5200, 6, 0.13); },
+    munten(dur = 2.6) { for (let t = 0; t < dur; t += 0.06) { toon(2300 + Math.random() * 2900, 0.1, 'triangle', 0.03 * (1 - t / dur * 0.6), t); if (Math.random() < 0.4) geruis(0.03, 6500, 6, 0.05, t); } },
+    stamp() { [0, 0.3].forEach((t) => { toon(70, 0.22, 'sine', 0.55, t, 0.6); geruis(0.12, 180, 0.8, 0.35, t, 'lowpass'); }); geruis(0.09, 2400, 1.2, 0.3, 0.6); geruis(0.09, 3400, 1.5, 0.2, 0.61); },
     sirene(dur = 1.6) { for (let t = 0; t < dur; t += 0.4) { toon(660, 0.2, 'sawtooth', 0.045, t, 1.35); toon(880, 0.2, 'sawtooth', 0.045, t + 0.2, 0.75); } },
   };
 })();
@@ -6497,6 +6502,110 @@ const labels = (() => {
 })();
 const ankerVan = (naam, id) => () => S.anker(naam, id);
 function plus(id, tekst, min = false) { labels.maak(`<div class="plus${min ? ' is-min' : ''}">${esc(tekst)}</div>`, ankerVan('boven', id), 'vast', { duur: 2300, dy: -40 }); }
+
+/* ---------- effecten: spanning, alarm, jackpot, kroon en regenwolk, versus, sfeer per ronde ---------- */
+const RONDE_KLEUR = { 'Ronde 1': '53, 181, 138', 'Ronde 2': '236, 84, 164', 'Ronde 3': '255, 150, 50', 'Ronde 4': '84, 150, 255', 'Ronde 5': '172, 112, 255', 'Ronde 6': '235, 72, 72', 'Ronde 7': '70, 214, 122', 'Ronde 8': '60, 204, 224', Finale: '240, 196, 80' };
+const JACKPOT_VANAF = 4;   // zoveel fiches winst in één keer is een jackpotmoment
+const rustig = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const fx = (() => {
+  const el = document.createElement('div'); el.id = 'fx'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = '<div class="fx-sfeer"></div><div class="fx-hart"></div><div class="fx-alarm"></div><div class="fx-goud"></div><div class="fx-los" id="fx-los"></div>';
+  stage.insertBefore(el, $('#roep'));
+  const los = el.lastChild; let klokjes = [], drukKlok = 0, jackpotTot = 0, sfeerNu = null;
+  const straks = (ms, fn) => { const id = setTimeout(fn, ms); klokjes.push(id); return id; };
+  const blok = (html, ms) => { const d = document.createElement('div'); d.className = 'fx-blok'; d.innerHTML = html; los.appendChild(d); straks(ms, () => d.remove()); return d; };
+  return {
+    // alles wat bij één stap hoort weg (de rondekleur blijft staan)
+    weg() { klokjes.forEach(clearTimeout); klokjes = []; clearInterval(drukKlok); drukKlok = 0; los.innerHTML = ''; el.classList.remove('is-alarm', 'is-spanning', 'is-jackpot'); jackpotTot = 0; $('#laag').classList.remove('is-rondein'); },
+    // de kleur van de ronde: een zachte gloed langs de rand van het beeld
+    sfeer(ronde) { const k = ronde ? RONDE_KLEUR[ronde] || null : null; if (k === sfeerNu) return; sfeerNu = k; if (k) el.style.setProperty('--rk', k); el.classList.toggle('heeft-sfeer', !!k); },
+    // de rondetitel komt binnen met lasers en rook in de kleur van de ronde
+    rondeIntro() {
+      if (rustig()) return;
+      $('#laag').classList.add('is-rondein'); straks(2600, () => $('#laag').classList.remove('is-rondein'));
+      let h = '';
+      for (let i = 0; i < 10; i++) { const links = i % 2 === 0, x = links ? 140 + (i >> 1) * 90 : W - 140 - (i >> 1) * 90; h += `<i class="laser" style="left:${x}px;--van:${links ? 6 - i * 2 : -6 + i * 2}deg;--naar:${links ? -62 + i * 4 : 62 - i * 4}deg;animation-delay:${(i * 0.07).toFixed(2)}s;animation-duration:${(1.5 + (i % 3) * 0.35).toFixed(2)}s"></i>`; }
+      for (let i = 0; i < 7; i++) h += `<i class="rook" style="left:${-160 + i * 310 + rnd(-60, 60)}px;--s:${rnd(0.9, 1.5).toFixed(2)};animation-delay:${rnd(0, 0.9).toFixed(2)}s;animation-duration:${rnd(3.2, 4.4).toFixed(2)}s"></i>`;
+      blok(h, 4800).classList.add('fx-ronde');
+    },
+    // spanning voor het antwoord: het beeld wordt donker, een hartslag die versnelt en spots die over het beeld zwaaien
+    spanning(ms) {
+      if (ms < 600) return;
+      const slagen = []; let t = 0, stap = Math.min(640, ms / 3.4);
+      while (t < ms - 150) { slagen.push(t); t += stap; stap = Math.max(250, stap * 0.84); }
+      slagen.forEach((x) => geluid.hart(x / 1000, 1));
+      if (rustig()) return;
+      el.classList.add('is-spanning'); straks(ms, () => el.classList.remove('is-spanning'));
+      const hart = el.querySelector('.fx-hart');
+      slagen.forEach((x) => straks(x, () => hart.animate([{ opacity: 1 }, { opacity: 0.55 }], { duration: 240, easing: 'ease-out' })));
+      blok('<i class="zoeklicht"></i>', ms + 300)
+        .animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }], { duration: ms + 300, fill: 'forwards' });
+    },
+    // een tafel flitst groen of rood
+    tafel(id, uitslag) {
+      if (!DUO(id)) return;
+      labels.maak(`<div class="tafelflits is-${uitslag}"></div>`, ankerVan('boven', id), 'stap', { duur: 1300, dy: 110 });
+      if (uitslag === 'goed') geluid.teltik(true); else geluid.flap();
+    },
+    // de laatste tien seconden: het beeld kleurt rood
+    alarm(aan) { el.classList.toggle('is-alarm', !!aan && !rustig()); },
+    // één duo moet nog antwoorden: een zachte hartslag
+    druk(aan) {
+      if (!aan) { clearInterval(drukKlok); drukKlok = 0; return; }
+      if (drukKlok) return;
+      let n = 0; geluid.hart(0, 0.55);
+      drukKlok = setInterval(() => { if (++n > 18) { clearInterval(drukKlok); drukKlok = 0; return; } geluid.hart(0, 0.55); }, 1000);
+    },
+    // jackpot: alles goud, sirene, muntenregen en de camera op het duo
+    jackpot(id, n, terugShot = 'vraag') {
+      if (Date.now() < jackpotTot) return false;
+      jackpotTot = Date.now() + 5200;
+      geluid.sirene(1.4); geluid.jackpot(); geluid.munten(2.8); later(500, () => geluid.juich(3.4, 1.2));
+      S.licht('feest'); S.publiek(2.6); S.schud(0.3); S.pyro('vlam'); if (DUO(id)) { S.confettiRegen(id, 300); S.duoStaat(id, 'juich', 0.1); }
+      roep(n ? `Jackpot! +${n}` : 'Jackpot!');
+      if (DUO(id) && terugShot) { S.shot('duo:' + id, 1.1); later(3600, () => S.shot(terugShot, 1.8)); }
+      later(4200, () => { S.licht('show'); S.publiek(0.8); });
+      if (rustig()) return true;
+      el.classList.add('is-jackpot'); straks(4200, () => el.classList.remove('is-jackpot'));
+      let h = '';
+      for (let i = 0; i < 80; i++) { const g = rnd(26, 62) | 0; h += `<i class="munt" style="left:${rnd(0, W - 60) | 0}px;width:${g}px;height:${g}px;animation-delay:${rnd(0, 1.9).toFixed(2)}s, ${rnd(0, 0.5).toFixed(2)}s;animation-duration:${rnd(1.25, 2.3).toFixed(2)}s, ${rnd(0.35, 0.7).toFixed(2)}s"></i>`; }
+      blok(h, 4800).classList.add('fx-munten');
+      return true;
+    },
+    // duel: het versus-scherm van een bokswedstrijd. Geeft terug hoe lang het duurt.
+    versus(A, B, bedrag) {
+      if (!A || !B) return 0;
+      geluid.stamp(); later(620, () => geluid.stamp()); later(520, () => { geluid.bel(3); flits(); S.schud(0.2); }); later(700, () => geluid.juich(2.6, 1));
+      if (rustig()) return 0;
+      const kant = (d, k) => `<div class="vs-kant vs-${k}" style="--c:${d.kleur}"><div class="vs-in"><small>${k === 'a' ? 'De uitdager' : 'De uitgedaagde'}</small><b>${esc(d.naam)}</b><span>${esc(spelersVan(d))}</span></div></div>`;
+      blok(`${kant(A, 'a')}${kant(B, 'b')}<div class="vs-midden"><b>VS</b></div><div class="vs-onder">Duel om ${bedrag || 2} fiches</div>`, 3000).classList.add('fx-vs');
+      return 2700;
+    },
+  };
+})();
+
+/* ---------- kroon voor de koploper, regenwolk voor wie blut is ---------- */
+const KROON_SVG = '<svg viewBox="0 0 120 84" aria-hidden="true"><defs><linearGradient id="krg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFF3B8"/><stop offset=".5" stop-color="#F2C24A"/><stop offset="1" stop-color="#B07A14"/></linearGradient></defs><path d="M10 70 L4 22 L34 44 L60 6 L86 44 L116 22 L110 70 Z" fill="url(#krg)" stroke="#5E3D06" stroke-width="5" stroke-linejoin="round"/><rect x="10" y="66" width="100" height="14" rx="5" fill="#F2C24A" stroke="#5E3D06" stroke-width="5"/><circle cx="60" cy="50" r="7" fill="#C8283F" stroke="#5E3D06" stroke-width="3"/><circle cx="30" cy="56" r="5" fill="#35B58A" stroke="#5E3D06" stroke-width="3"/><circle cx="90" cy="56" r="5" fill="#4C8DFF" stroke="#5E3D06" stroke-width="3"/></svg>';
+const WOLK_SVG = '<svg viewBox="0 0 140 80" aria-hidden="true"><path d="M34 70 C12 70 6 46 26 40 C22 18 54 8 66 26 C78 10 112 16 108 40 C134 40 134 70 110 70 Z" fill="#8E9AA6" stroke="#3D4750" stroke-width="5" stroke-linejoin="round"/></svg>';
+let KROON = { leiders: [], blut: [] }, kroonZicht = false;
+function kroonMeet() {
+  if (!DB || !N) { KROON = { leiders: [], blut: [] }; return false; }
+  const f = (id) => Math.max(0, teamS(id).fiches), alle = DUOS.map((d) => f(d.id)), top = Math.max(...alle), laag = Math.min(...alle);
+  const nieuw = { leiders: top > laag ? DUOS.filter((d) => f(d.id) === top).map((d) => d.id) : [], blut: DUOS.filter((d) => teamS(d.id).uit || f(d.id) <= 0).map((d) => d.id) };
+  const anders = nieuw.leiders.join() !== KROON.leiders.join();
+  KROON = nieuw; return anders;
+}
+function kroonToon(zicht, nieuw = false) {
+  kroonZicht = zicht; labels.wis('kroon');
+  if (!S) return;
+  // de kroon en de wolk hangen aan het telbord van het duo en zijn dus alleen te zien als de stand in beeld is
+  DUOS.forEach((d) => tel(d.id).rang(KROON.leiders.includes(d.id), KROON.blut.includes(d.id), nieuw));
+  if (zicht) KROON.blut.forEach((id) => { if (DUO(id)) labels.maak('<div class="wolk-schaduw"></div>', ankerVan('boven', id), 'kroon', { dy: 110 }); });
+  if (nieuw && KROON.leiders.length) geluid.glas();
+}
+// na een uitbetaling: opnieuw meten en de kroon laten verhuizen
+function kroonNa(ms = 0) { later(ms, () => { const anders = kroonMeet(); kroonToon(kroonZicht, anders); }); }
+const KROON_SCENES = { ronde: 1, gok: 1, vraag: 1 };
 
 
 /* ---------- het opkomstlied (melodie: When the Saints Go Marching In, traditioneel) ---------- */
@@ -6722,7 +6831,7 @@ function kop(sc) {
 const telborden = new Map();
 function maakTelbord(d) {
   if (telborden.has(d.id)) return;
-  const l = labels.maak(`<div class="telbord" style="--c:${d.kleur}"><span class="fiche" style="--c:${d.kleur}"></span><b>${teamS(d.id).fiches}</b><span class="vink" aria-hidden="true">✓</span></div>`, () => S.anker('plaat', d.id), 'vast');
+  const l = labels.maak(`<div class="telbord" style="--c:${d.kleur}"><span class="fiche" style="--c:${d.kleur}"></span><b>${teamS(d.id).fiches}</b><span class="vink" aria-hidden="true">✓</span><span class="tb-kroon">${KROON_SVG}</span><span class="tb-wolk">${WOLK_SVG}<i></i><i></i><i></i></span></div>`, () => S.anker('plaat', d.id), 'vast');
   const el = l.el.querySelector('.telbord'), b = el.querySelector('b');
   let nu = teamS(d.id).fiches, anim = 0;
   telborden.set(d.id, {
@@ -6737,9 +6846,10 @@ function maakTelbord(d) {
     klaar(v) { el.classList.toggle('is-klaar', !!v); },
     zicht(v) { l.el.style.display = v ? '' : 'none'; },
     uit(v) { el.classList.toggle('is-uit', !!v); },
+    rang(koploper, blut, nieuw) { const was = el.classList.contains('is-koploper'); el.classList.toggle('is-koploper', !!koploper); el.classList.toggle('is-blut', !!blut && !koploper); el.classList.toggle('is-kroon-nieuw', !!koploper && !!nieuw && !was); },
   });
 }
-const GEEN = { zet() {}, klaar() {}, zicht() {}, uit() {} };
+const GEEN = { zet() {}, klaar() {}, zicht() {}, uit() {}, rang() {} };
 const tel = (id) => telborden.get(id) || GEEN;
 function vraagKaartHTML(q, metDia, extra = '') {
   const mc = q.soort === 'mc', getal = q.soort === 'getal';
@@ -6893,7 +7003,9 @@ function teller(q, stadium) {
   const inzetFase = q.soort === 'inzet' || q.soort === 'sukkel' || stadium === 'inzet';
   const n = DUOS.filter((d) => (inzetFase ? ingezet(inzT(q.id, d.id)) : geantwoord(q, inzT(q.id, d.id)))).length;
   const werkw = q.soort === 'sukkel' ? 'gegokt' : inzetFase ? 'ingezet' : q.soort === 'getal' ? 'geschat' : 'geantwoord';
-  el.textContent = N && n === N ? `Alle duo's hebben ${werkw}` : `${n} van ${N} duo's hebben ${werkw}`;
+  const laatste = N >= 3 && n === N - 1 && !inzetFase ? DUOS.find((d) => !geantwoord(q, inzT(q.id, d.id))) : null;
+  el.textContent = N && n === N ? `Alle duo's hebben ${werkw}` : laatste ? `Alleen ${laatste.naam} nog…` : `${n} van ${N} duo's hebben ${werkw}`;
+  el.classList.toggle('is-druk', !!laatste); fx.druk(!!laatste);
 }
 
 /* ---------- getallenlijn ---------- */
@@ -7203,7 +7315,7 @@ SC.ronde = {
     const r = rondeLaag(sc.ronde, f === 'gok');
     if (c.nieuw) S.schermen.ronde(r.chip, r.titel);
     S.shot('midden', c.animeer && f === 'titel' ? 3.6 : 1.2);
-    if (c.animeer && f === 'titel') { geluid.open(); later(250, () => geluid.applaus(2.2, 0.8)); S.licht('feest'); S.publiek(1.8); S.pyro('fontein', [0, 1]); later(2200, () => { S.licht('show'); S.publiek(0.6); }); }
+    if (c.animeer && f === 'titel') { fx.rondeIntro(); geluid.zoef(); later(300, () => geluid.boom()); geluid.open(); later(250, () => geluid.applaus(2.2, 0.8)); S.licht('feest'); S.publiek(1.8); S.pyro('fontein', [0, 1]); later(2200, () => { S.licht('show'); S.publiek(0.6); }); }
     else S.licht('show');
     if (c.animeer && f === 'gok') { geluid.open(); S.alleStaat('oeh'); later(1700, () => S.alleStaat('')); }
     sr(f === 'titel' ? `${sc.ronde}: ${r.titel}. ${r.tekst}` : `De gok: ${r.gok.naam}. ${r.gok.regels.join(' ')}`);
@@ -7289,6 +7401,7 @@ const heeftAntwoordVideo = (q) => { const d = DIA[q.id], m = MEDIA[q.id]; return
 /* ---------- de grote popup ----------
    De vraag en daarna het antwoord staan groot midden in beeld, zodat ze op elke tv te lezen zijn.
    Na het antwoord schuift de popup weg: dan zie je de studio met de bordjes, de desks en de uitbetaling. */
+const SPAN = 2600;       // zo lang duurt de spanning (hartslag, spots) voor het antwoord verschijnt
 const POP_HOUD = 8000;   // zo lang blijft het antwoord groot staan; → gaat meteen door naar de uitbetaling
 function popRol(q, f, stadium) {
   if (q.soort === 'mc' && !(DIA[q.id] && DIA[q.id].vlak)) return null;   // meerkeuze: de grote kaart met de gekleurde opties
@@ -7445,7 +7558,7 @@ SC.vraag = {
     popOp(sc, q, false);   // staat hij er al, dan blijft hij gewoon staan
     sc.popWeg = false;
     this.onthul(sc, q, true);
-    later(1300 + POP_HOUD, () => this.popWeg(sc, q));
+    later(SPAN + POP_HOUD, () => this.popWeg(sc, q));
   },
   popWeg(sc, q) {
     if (sc.popWeg) return;
@@ -7492,9 +7605,9 @@ SC.vraag = {
     onderPil('');
     sr(`Het goede antwoord: ${q.antwoord}.`);
     if (!animeer) { antwoord(); plaques(); reageer(q, false); S.focus(goed.length && goed.length < N ? goed : null, { dim: 0.7 }); return; }
-    geluid.trom(1.2); S.licht('spanning'); S.alleStaat('oeh');
-    later(1300, () => { antwoord(); geluid.onthul(); flits(); S.licht(goed.length ? 'goed' : 'fout'); later(2400, () => S.licht('show')); });
-    later(2000, () => {
+    geluid.trom(SPAN - 100); S.licht('spanning'); S.alleStaat('oeh'); fx.spanning(SPAN);
+    later(SPAN, () => { antwoord(); geluid.onthul(); geluid.boom(); flits(); S.schud(0.2); S.licht(goed.length ? 'goed' : 'fout'); later(2400, () => S.licht('show')); });
+    later(SPAN + 700, () => {
       plaques(); if (goed.length) { geluid.goed(); geluid.juich(2.4, 0.9); S.publiek(2); later(2600, () => S.publiek(0.7)); }
       if (DUOS.some((d) => (inzT(q.id, d.id) || {}).s === 'fout')) later(300, () => { geluid.fout(); if (!goed.length) geluid.oeh(); });
       reageer(q, true);
@@ -7506,9 +7619,13 @@ SC.vraag = {
     const goedVan = (id) => { const x = inzT(q.id, id); return !!x && x.s === 'goed'; };
     sc.betaald = true;
     onderUitleg(uitlegVan(q));
-    if (!animeer) { zetTafel({ ...ctx, betaald: true }); DUOS.forEach((d) => S.duoStaat(d.id, goedVan(d.id) || !inzT(q.id, d.id) ? '' : 'sip')); if (pot) { S.pot.zet(0); zetPotLabel(0); } return; }
+    if (!animeer) { zetTafel({ ...ctx, betaald: true }); DUOS.forEach((d) => S.duoStaat(d.id, goedVan(d.id) || !inzT(q.id, d.id) ? '' : 'sip')); if (pot) { S.pot.zet(0); zetPotLabel(0); } kroonMeet(); kroonToon(true); return; }
     zetTafel(ctx, { telLaten: true });
+    DUOS.forEach((d, k) => { const x = inzT(q.id, d.id); if (x && af(x)) later(120 + k * 150, () => fx.tafel(d.id, x.s)); });
     const duur = betaalUit(ctx, { ...ctx, betaald: true }, goedVan, pot ? 'pot' : 'bank');
+    { const winst = DUOS.map((d) => { const v = plaats(d.id, ctx), n = plaats(d.id, { ...ctx, betaald: true }); return { id: d.id, n: n.stapel + n.cirkel - (v.stapel + v.cirkel) }; }).sort((a, b) => b.n - a.n)[0];
+      if (winst && winst.n >= JACKPOT_VANAF) later(900, () => fx.jackpot(winst.id, winst.n, 'vraag')); }
+    kroonNa(duur + 400);
     if (pot) later(duur, () => { S.pot.zet(0); zetPotLabel(0); });
     DUOS.forEach((d) => { if (goedVan(d.id)) { S.duoStaat(d.id, 'dans', 0.15); later(duur + 600, () => S.duoStaat(d.id, '')); } });
     if (DUOS.some((d) => goedVan(d.id))) { geluid.applaus(2, 0.8); S.publiek(1.6); later(2600, () => S.publiek(0.6)); }
@@ -7561,7 +7678,7 @@ function bankNa(sc) {
     if (naar > van) { S.naarGoud(d.id, naar - van); plus(d.id, `+${naar - van}`); }
     else {
       const gebankt = (teamS(d.id).fiches || 0) > (sc.fichesVoor ? sc.fichesVoor[d.id] || 0 : 0);
-      if (gebankt) { S.goudNaarStapel(d.id, van - naar); plus(d.id, 'Bank!'); S.duoStaat(d.id, 'ja'); }
+      if (gebankt) { S.goudNaarStapel(d.id, van - naar); plus(d.id, 'Bank!'); S.duoStaat(d.id, 'ja'); if (van - naar >= JACKPOT_VANAF + 1) later(500, () => fx.jackpot(d.id, van - naar, 'vraag')); kroonNa(2200); }
       else { S.goudNaarBank(d.id, van - naar); S.duoStaat(d.id, 'sip'); }
     }
     later(1600, () => { zetInzetLabel(d.id, naar ? `Stapel ${naar}` : ''); tel(d.id).zet(teamS(d.id).fiches, true); });
@@ -7758,7 +7875,7 @@ SC.rad = {
       blokRad = false;
       S.schud(0.25); S.rad.vier(s.kleur === '#1A2026' ? '#FFFFFF' : s.kleur); flits(); this.kaart(plan);
       S.licht(s.shot ? 'fout' : 'feest'); S.publiek(2.4);
-      if (s.jackpot) { geluid.jackpot(); S.pyro('vlam'); S.confettiKanon(400); }
+      if (s.jackpot || (s.plus || 0) >= JACKPOT_VANAF) { fx.jackpot(duoId, s.plus || 0, null); S.confettiKanon(400); }
       else if (s.plus || (s.steel && plan.van)) { geluid.goed(); geluid.juich(3, 1.1); S.pyro('fontein', [0, 1]); S.confettiRegen(null, 300); }
       else if (s.shot) { geluid.sirene(2); geluid.oeh(); }
       else { geluid.oeh(); }
@@ -7803,6 +7920,82 @@ SC.eind = {
 
 /* ---------- extra: pauze, prijzen en huldiging ---------- */
 document.head.insertAdjacentHTML('beforeend', `<style>
+#fx { position: absolute; inset: 0; z-index: 19; pointer-events: none; overflow: hidden; --rk: 233, 185, 73; }
+#fx > div { position: absolute; inset: 0; }
+.fx-sfeer { opacity: 0; transition: opacity 1.4s; box-shadow: inset 0 0 150px 18px rgba(var(--rk), .5), inset 0 -14px 60px -10px rgba(var(--rk), .55); border-bottom: 6px solid rgba(var(--rk), .9); }
+#fx.heeft-sfeer .fx-sfeer { opacity: 1; }
+.fx-hart { opacity: 0; transition: opacity .5s; background: radial-gradient(ellipse 62% 58% at 50% 46%, rgba(0, 0, 0, 0) 40%, rgba(0, 0, 0, .78) 100%); }
+#fx.is-spanning .fx-hart { opacity: .55; }
+.fx-alarm { opacity: 0; box-shadow: inset 0 0 240px 70px rgba(226, 30, 54, .85); background: radial-gradient(ellipse 80% 70% at 50% 50%, rgba(226, 30, 54, 0) 55%, rgba(226, 30, 54, .28) 100%); }
+#fx.is-alarm .fx-alarm { animation: fxAlarm 1s ease-in-out infinite; }
+@keyframes fxAlarm { 0%, 100% { opacity: .25; } 12% { opacity: 1; } 60% { opacity: .35; } }
+.fx-goud { opacity: 0; transition: opacity .5s; mix-blend-mode: screen; background: radial-gradient(ellipse 75% 65% at 50% 42%, rgba(255, 214, 110, .62), rgba(233, 172, 50, .4) 55%, rgba(190, 120, 10, .5) 100%); }
+#fx.is-jackpot .fx-goud { opacity: 1; animation: fxGoud .5s ease-in-out infinite alternate; }
+@keyframes fxGoud { from { filter: brightness(.82); } to { filter: brightness(1.2); } }
+.fx-blok { position: absolute; inset: 0; }
+.fx-blok i { position: absolute; display: block; }
+.zoeklicht { left: 50%; top: 50%; width: 5200px; height: 3600px; margin: -1800px 0 0 -2600px; background: radial-gradient(circle 520px at 50% 50%, rgba(255, 236, 190, .1) 0, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, .74) 100%); animation: fxZoek 2.1s ease-in-out infinite alternate; }
+@keyframes fxZoek { 0% { transform: translate(-640px, -160px); } 35% { transform: translate(120px, 170px); } 70% { transform: translate(600px, -190px); } 100% { transform: translate(-180px, 60px); } }
+.straal { top: -260px; width: 520px; height: 1750px; margin-left: -260px; transform-origin: 50% 0; mix-blend-mode: screen; background: linear-gradient(180deg, rgba(255, 244, 212, .5), rgba(255, 244, 212, .16) 55%, rgba(255, 244, 212, 0) 92%); clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%); animation: fxZwaai 1.5s ease-in-out infinite alternate; }
+.straal.is-smal { width: 300px; margin-left: -150px; animation-duration: 1.05s; opacity: .7; }
+@keyframes fxZwaai { from { transform: rotate(var(--van)); } to { transform: rotate(var(--naar)); } }
+.laser { top: -40px; width: 7px; height: 1500px; transform-origin: 50% 0; border-radius: 4px; mix-blend-mode: screen; background: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(var(--rk), .95) 12%, rgba(var(--rk), .35) 70%, rgba(var(--rk), 0)); box-shadow: 0 0 22px 5px rgba(var(--rk), .55); animation: fxZwaai 1.6s ease-in-out infinite alternate; }
+.fx-ronde { animation: fxRonde 4.6s ease-out both; }
+@keyframes fxRonde { 0% { opacity: 0; } 8% { opacity: 1; } 70% { opacity: 1; } 100% { opacity: 0; } }
+.rook { bottom: -300px; width: 760px; height: 640px; border-radius: 50%; opacity: 0; background: radial-gradient(ellipse at center, rgba(var(--rk), .6), rgba(215, 225, 235, .34) 42%, rgba(215, 225, 235, 0) 70%); animation: fxRook 3.8s ease-out both; }
+@keyframes fxRook { 0% { opacity: 0; transform: translateY(80px) scale(calc(var(--s) * .7)); } 25% { opacity: 1; } 100% { opacity: 0; transform: translateY(-360px) scale(calc(var(--s) * 1.5)); } }
+#laag.is-rondein .ronde-titel { animation: fxTitel 1s cubic-bezier(.15, .9, .25, 1.15) .3s both; transform-origin: 0 60%; }
+#laag.is-rondein .ronde-fiche { animation: fxFiche 1.1s cubic-bezier(.2, .9, .3, 1.3) both; }
+#laag.is-rondein .ronde-nr { color: rgb(var(--rk-tekst, 233, 185, 73)); }
+@keyframes fxTitel { 0% { opacity: 0; transform: scale(2.3) translateX(90px); letter-spacing: .2em; filter: blur(14px) brightness(3); } 55% { opacity: 1; filter: blur(0) brightness(2); } 100% { transform: none; letter-spacing: -.02em; filter: none; } }
+@keyframes fxFiche { 0% { opacity: 0; transform: translateY(-420px) rotate(-540deg) scale(.5); } 100% { transform: none; } }
+.fx-munten .munt { top: -80px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFF6C4, #F0C24C 52%, #A9760F); box-shadow: inset 0 0 0 3px #8A6208, inset 0 0 0 7px rgba(255, 240, 170, .55), 0 4px 10px rgba(0, 0, 0, .45); animation: fxVal linear both, fxDraai linear infinite; }
+@keyframes fxVal { 0% { translate: 0 0; opacity: 1; } 88% { opacity: 1; } 100% { translate: 0 1240px; opacity: 0; } }
+@keyframes fxDraai { 0% { transform: scaleX(1); } 50% { transform: scaleX(.08); } 100% { transform: scaleX(1); } }
+.tafelflits { position: absolute; left: 0; top: 0; width: 560px; height: 420px; margin: -210px 0 0 -280px; border-radius: 50%; mix-blend-mode: screen; animation: fxTafel 1.2s ease-out both; }
+.tafelflits.is-goed { background: radial-gradient(ellipse at center, rgba(120, 255, 190, .95), rgba(40, 200, 130, .55) 38%, rgba(40, 200, 130, 0) 70%); }
+.tafelflits.is-fout { background: radial-gradient(ellipse at center, rgba(255, 130, 140, .95), rgba(226, 40, 64, .6) 38%, rgba(226, 40, 64, 0) 70%); }
+@keyframes fxTafel { 0% { opacity: 0; transform: scale(.25); } 14% { opacity: 1; transform: scale(1.05); } 30% { opacity: .5; } 44% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
+.tb-kroon, .tb-wolk { position: absolute; display: none; pointer-events: none; }
+.tb-kroon { left: -34px; top: -46px; width: 74px; transform: rotate(-16deg); transform-origin: 60% 100%; }
+.tb-kroon svg { display: block; width: 100%; height: auto; filter: drop-shadow(0 0 12px rgba(255, 210, 90, .95)) drop-shadow(0 4px 3px rgba(0, 0, 0, .6)); animation: fxKroon 2.6s ease-in-out infinite; }
+.telbord.is-koploper { border-color: #FFE6A6; box-shadow: 0 8px 20px rgba(0, 0, 0, .55), 0 0 0 3px rgba(255, 214, 110, .55), 0 0 38px 8px rgba(255, 200, 70, .75); }
+.telbord.is-koploper .tb-kroon { display: block; }
+.telbord.is-kroon-nieuw .tb-kroon { animation: fxKroonIn .9s cubic-bezier(.2, .9, .3, 1.5) both; }
+@keyframes fxKroon { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes fxKroonIn { 0% { opacity: 0; transform: translateY(-340px) scale(3) rotate(40deg); } 100% { transform: rotate(-16deg); } }
+.telbord.is-blut { border-color: rgba(150, 165, 178, .8); background: linear-gradient(180deg, rgba(38, 44, 50, .94), rgba(18, 22, 26, .94)); box-shadow: 0 8px 20px rgba(0, 0, 0, .55); }
+.telbord.is-blut b { color: #AEB9C2; }
+.telbord.is-blut .tb-wolk { display: block; left: -44px; top: -50px; width: 78px; height: 80px; animation: fxWolk 3.4s ease-in-out infinite; }
+.tb-wolk svg { position: relative; z-index: 1; display: block; width: 100%; height: auto; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .6)); }
+.tb-wolk i { position: absolute; top: 36px; width: 4px; height: 13px; border-radius: 3px; background: #8FD0FF; opacity: 0; animation: fxRegen .8s linear infinite; }
+.tb-wolk i:nth-of-type(1) { left: 20px; } .tb-wolk i:nth-of-type(2) { left: 38px; animation-delay: .3s; } .tb-wolk i:nth-of-type(3) { left: 55px; animation-delay: .55s; }
+.wolk-schaduw { position: absolute; left: 0; top: 0; width: 440px; height: 320px; margin: -160px 0 0 -220px; border-radius: 50%; background: radial-gradient(ellipse at center, rgba(2, 6, 12, .66), rgba(2, 6, 12, .42) 45%, rgba(2, 6, 12, 0) 72%); }
+@keyframes fxRegen { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(34px); } }
+@keyframes fxWolk { 0%, 100% { transform: translateX(-5px); } 50% { transform: translateX(5px); } }
+.fx-vs { animation: fxVsWeg .4s ease-in 2.5s both; }
+@keyframes fxVsWeg { to { opacity: 0; transform: scale(1.12); } }
+.vs-kant { position: absolute; top: 0; bottom: 0; width: 1060px; display: grid; align-items: center; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 92%, #fff), color-mix(in srgb, var(--c) 62%, #000) 70%, #05080c); }
+.vs-a { left: 0; clip-path: polygon(0 0, 100% 0, 82% 100%, 0 100%); animation: fxVsA .45s cubic-bezier(.2, .9, .3, 1.1) both; }
+.vs-b { right: 0; clip-path: polygon(18% 0, 100% 0, 100% 100%, 0 100%); animation: fxVsB .45s cubic-bezier(.2, .9, .3, 1.1) .08s both; }
+@keyframes fxVsA { from { transform: translateX(-1100px); } } @keyframes fxVsB { from { transform: translateX(1100px); } }
+.vs-in { display: grid; gap: 14px; padding: 0 90px; color: #fff; text-shadow: 0 5px 0 rgba(0, 0, 0, .4), 0 0 30px rgba(0, 0, 0, .5); }
+.vs-a .vs-in { justify-items: start; padding-right: 300px; } .vs-b .vs-in { justify-items: end; text-align: right; padding-left: 300px; }
+.vs-in small { font: 800 34px/1 var(--tekst); letter-spacing: .04em; opacity: .9; }
+.vs-in b { font: 900 112px/.98 var(--show); font-stretch: 72%; letter-spacing: -.02em; text-wrap: balance; overflow-wrap: anywhere; }
+.vs-in span { font: 700 40px/1.1 var(--tekst); opacity: .95; }
+.vs-midden { position: absolute; left: 50%; top: 50%; width: 330px; height: 330px; margin: -165px 0 0 -165px; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 38% 30%, #FFF6CF, #F0C24C 55%, #9A6A12); box-shadow: 0 0 0 10px #1B1205, 0 0 0 18px #FFE6A6, 0 0 120px 30px rgba(255, 214, 110, .75), 0 26px 50px rgba(0, 0, 0, .6); animation: fxVsKnal .5s cubic-bezier(.2, .9, .3, 1.4) .5s both, fxVsTril .12s linear 1s 6 alternate; }
+.vs-midden b { font: 900 176px/1 var(--show); font-stretch: 78%; color: #1B1205; letter-spacing: -.04em; padding-bottom: 8px; }
+@keyframes fxVsKnal { 0% { opacity: 0; transform: scale(5) rotate(-24deg); } 100% { transform: none; } }
+@keyframes fxVsTril { from { translate: -5px 2px; } to { translate: 5px -2px; } }
+.vs-onder { position: absolute; left: 0; right: 0; bottom: 84px; text-align: center; font: 800 46px/1 var(--tekst); color: #fff; text-shadow: 0 3px 0 rgba(0, 0, 0, .5), 0 0 24px #000; animation: zachtIn .5s .9s both; }
+.duel-tijd.is-bijna { animation: fxKlok 1s cubic-bezier(.3, 0, .2, 1) infinite; box-shadow: 0 0 0 6px rgba(255, 255, 255, .85), 0 0 70px 18px rgba(226, 30, 54, .9); z-index: 2; }
+@keyframes fxKlok { 0% { transform: scale(1.75); } 100% { transform: scale(1.2); } }
+.pauze-klok.is-bijna { color: #FF6B7C; text-shadow: 0 6px 0 rgba(70, 0, 10, .6), 0 0 70px rgba(226, 30, 54, .8); animation: fxKlokP 1s cubic-bezier(.3, 0, .2, 1) infinite; transform-origin: 20% 60%; }
+@keyframes fxKlokP { 0% { transform: scale(1.12); } 100% { transform: scale(1); } }
+.pil.is-druk { color: #fff; background: rgba(170, 20, 40, .9); border-color: #FF9AA6; animation: fxDruk 1s ease-in-out infinite; }
+@keyframes fxDruk { 0%, 100% { box-shadow: 0 0 0 0 rgba(226, 30, 54, .0); transform: none; } 14% { box-shadow: 0 0 44px 12px rgba(226, 30, 54, .85); transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { #fx *, .tb-kroon, .tb-kroon svg, .tb-wolk, .tb-wolk i, .tafelflits { animation: none !important; } .tafelflits { display: none; } }
 .pauze { position: absolute; left: 110px; top: 110px; width: 1000px; animation: zachtIn .8s both; }
 .pauze h1 { margin: 20px 0 0; font: italic 900 128px/1 var(--show); padding-bottom: 8px; color: #F6E7C1; text-shadow: 0 4px 0 rgba(58, 30, 0, .55), 0 0 40px rgba(233, 185, 73, .3); }
 .pauze-klok { margin-top: 6px; font: 900 250px/1 var(--tekst); letter-spacing: -6px; font-variant-numeric: tabular-nums; padding-bottom: 14px; color: #F2C860; text-shadow: 0 6px 0 rgba(58, 30, 0, .55), 0 0 60px rgba(233, 185, 73, .35); }
@@ -7850,7 +8043,9 @@ SC.pauze = {
   tik(lus) {
     const el = $('#pauze-klok'); if (!el || lus !== this.lus) return;
     const rest = Math.max(0, Math.round((this.eind() - Date.now()) / 1000));
-    el.textContent = `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`;
+    const tekst = `${Math.floor(rest / 60)}:${String(rest % 60).padStart(2, '0')}`, bijna = rest <= 10 && rest > 0 && !this.klaar;
+    if (bijna && el.textContent !== tekst) geluid.teltik(rest <= 3);
+    el.textContent = tekst; el.classList.toggle('is-bijna', bijna); fx.alarm(bijna);
     if (rest === 0 && !this.klaar) {
       this.klaar = true;
       const t = $('#pauze-tekst'); if (t) t.textContent = 'Iedereen weer aan tafel. We gaan verder!';
@@ -8046,14 +8241,19 @@ async function naar(n, vooruit = false) {
     const { i, f } = STAPPEN[n], sc = SCRIPT[i], impl = SC[sc.type];
     const vorige = pos, nieuw = vorige < 0 || STAPPEN[vorige].i !== i;
     if (vorige >= 0 && nieuw) { const oud = SCRIPT[STAPPEN[vorige].i]; if (SC[oud.type].weg) SC[oud.type].weg(oud); S.confetti.wis(); S.spotRad(false); }
-    stapToken++; S.afbreken(); labels.wis('stap'); labels.wis('intro'); labels.wis('rang'); $('#roep').classList.remove('is-aan');
+    stapToken++; S.afbreken(); labels.wis('stap'); labels.wis('intro'); labels.wis('rang'); $('#roep').classList.remove('is-aan'); fx.weg();
     if (vooruit && impl.actie) { try { await impl.actie(sc, f); } catch (e) { melding(e.message); } }
     if (pollBelofte) await pollBelofte.catch(() => {});
     await ververs(false);
     // ververs kan het aantal stappen veranderen: zoek deze stap opnieuw op
     let m = STAPPEN.findIndex((s) => s.i === i && s.f === f); if (m < 0) m = Math.min(n, STAPPEN.length - 1);
     pos = m;
+    // de kleur van de ronde, en de kroon van de koploper (niet opnieuw meten vlak voor een onthulling: dat verklapt de uitslag)
+    { const q = sc.vid ? vraag(sc.vid) : null, ronde = sc.ronde || (q && q.ronde) || null;
+      fx.sfeer(['ronde', 'gok', 'vraag', 'afrekening'].includes(sc.type) || (sc.type === 'stand' && ronde) ? ronde : null);
+      if (!(vooruit && sc.type === 'vraag' && f === 'onthul')) kroonMeet(); }
     impl.toon(sc, f, { nieuw, animeer: vooruit });
+    kroonToon(!!KROON_SCENES[sc.type]);
     $('#voortgang').textContent = `${pos + 1} / ${STAPPEN.length}`;
     sessie.set('bq_show_stap', String(pos)); sessie.set('bq_show_sleutel', STAPPEN[pos].i + ':' + STAPPEN[pos].f);
   } finally { bezig = false; }
@@ -8093,7 +8293,7 @@ async function startDuel() {
     DUELNU = r.id; duelGezien = ''; toonDuel(true);
   } catch (e) { melding(e.message); } finally { bezig = false; }
 }
-function stopDuel() { DUELNU = null; duelGezien = ''; clearInterval(duelTik); duelTik = 0; S.focus(null); plakkatenWeg(); lampen(); }
+function stopDuel() { DUELNU = null; duelGezien = ''; clearInterval(duelTik); duelTik = 0; fx.weg(); kroonMeet(); { const h = huidig(); kroonToon(!!(h && KROON_SCENES[h.sc.type])); } S.focus(null); plakkatenWeg(); lampen(); }
 function duelVolgende() {
   const d = duelVan(DUELNU);
   if (!d || d.fase === 'klaar') { stopDuel(); volgende(); return; }
@@ -8117,7 +8317,8 @@ function toonDuel(animeer) {
   if (A && B) S.focus([d.van, d.naar], { dim: 0.55 });
   S.shot('vraag', animeer ? 1.6 : 0.8); S.licht('spanning'); S.publiek(0.5);
   S.schermen.tekst('Duel!', `${A ? A.naam : '?'} tegen ${B ? B.naam : '?'}`);
-  laag(`<div class="waas boven"></div><div class="duel porselein">${HOEKEN}<span class="gok-label">Duel · de steelkaart</span>
+  const vsDuur = animeer ? fx.versus(A, B, d.bedrag) : 0;
+  laag(`<div class="waas boven"></div><div class="duel porselein"${vsDuur ? ` style="animation-delay:${vsDuur - 250}ms"` : ''}>${HOEKEN}<span class="gok-label">Duel · de steelkaart</span>
     <h2>${esc(A ? A.naam : '?')} dagen ${esc(B ? B.naam : '?')} uit</h2>
     <div class="duel-som"><span>${esc(d.som || '')}</span><span class="duel-uit" id="duel-uit"></span></div>
     <p class="duel-regel" id="duel-regel">Wie het eerst goed heeft, wint 2 fiches. Eén poging per duo. Geen rekenmachine!</p>
@@ -8129,10 +8330,14 @@ function toonDuel(animeer) {
   duelTik = setInterval(() => {
     const nu = duelVan(DUELNU); if (!nu) return;
     const rest = Math.max(0, Math.ceil((duelEinde - Date.now()) / 1000)), t = $('#duel-tijd');
-    if (t && nu.fase !== 'klaar') { t.textContent = rest; t.classList.toggle('is-bijna', rest <= 10); }
+    if (t && nu.fase !== 'klaar') {
+      const was = t.textContent; t.textContent = rest; t.classList.toggle('is-bijna', rest <= 10);
+      if (rest <= 10 && rest > 0 && String(rest) !== was) { fx.alarm(true); if (rest === 10) S.licht('fout'); geluid.teltik(rest <= 3); if (rest <= 5) setTimeout(() => { if (DUELNU) geluid.teltik(rest <= 3); }, 500); }
+      if (rest <= 0 && was !== '0') { fx.alarm(false); geluid.dicht(); }
+    }
     if (rest <= 0 && nu.fase !== 'klaar' && duelGesloten !== nu.id) { duelGesloten = nu.id; host('quiz_host_duel_sluit', { p_id: nu.id }).then(() => ververs()).catch((e) => { duelGesloten = 0; melding(e.message); }); }
   }, 250);
-  if (animeer) { geluid.trom(1.4); later(1500, () => { geluid.open(); S.alleStaat('oeh'); later(1500, () => S.alleStaat('')); }); }
+  if (animeer) { [d.van, d.naar].forEach((id) => { if (DUO(id)) S.duoStaat(id, 'juich', 0.1); }); later(Math.max(0, vsDuur - 300), () => { geluid.open(); S.alleStaat('oeh'); later(1500, () => S.alleStaat('')); }); }
   sr(`Duel. ${A ? A.naam : ''} dagen ${B ? B.naam : ''} uit. Reken uit: ${d.som}.`);
   updateDuel(!animeer);
 }
@@ -8145,7 +8350,7 @@ function updateDuel(stil = false) {
   const eerst = duelGezien === '';
   duelGezien = sleutel;
   if (d.fase !== 'klaar') return;
-  clearInterval(duelTik); duelTik = 0;
+  clearInterval(duelTik); duelTik = 0; fx.alarm(false);
   const t = $('#duel-tijd'); if (t) { t.textContent = ''; t.classList.remove('is-bijna'); }
   const uit = $('#duel-uit'); if (uit) uit.textContent = ' = ' + Number(d.uitkomst).toLocaleString('nl-NL');
   const W = d.winnaar ? DUO(d.winnaar) : null, verliezer = d.winnaar ? (d.winnaar === d.van ? d.naar : d.van) : null;
@@ -8157,8 +8362,8 @@ function updateDuel(stil = false) {
   if (stil) { zetTafel({}); if (W) S.duoStaat(d.winnaar, 'juich'); return; }
   S.licht(W ? 'feest' : 'fout'); later(2400, () => S.licht('show'));
   if (W) {
-    geluid.onthul(); flits(); geluid.juich(3, 1); S.publiek(2); later(2600, () => S.publiek(0.7));
-    S.duoStaat(d.winnaar, 'juich', 0.1); S.confettiRegen(d.winnaar, 260);
+    geluid.onthul(); geluid.bel(3); flits(); S.schud(0.25); roep('Knock-out!'); geluid.juich(3, 1); S.publiek(2); later(2600, () => S.publiek(0.7));
+    S.duoStaat(d.winnaar, 'juich', 0.1); S.confettiRegen(d.winnaar, 260); fx.tafel(d.winnaar, 'goed'); if (verliezer) later(250, () => fx.tafel(verliezer, 'fout'));
     if (verliezer && d.bedrag > 0 && DUO(verliezer)) {
       const g = geldig();
       // de stapels staan nog op de stand van voor het duel: eerst terugzetten, dan de fiches laten overvliegen
@@ -8212,7 +8417,7 @@ async function start() {
     try { history.replaceState(null, '', location.pathname); } catch (x) { /* geen geschiedenis */ }
   }
   gestart = true; $('#b-wis').hidden = false;
-  window.SHOW = { naar, S, get STAPPEN() { return STAPPEN; }, SCRIPT, get DB() { return DB; }, get pos() { return pos; }, volgende };
+  window.SHOW = { naar, S, fx, DUO, kroonMeet, kroonToon, get STAPPEN() { return STAPPEN; }, SCRIPT, get DB() { return DB; }, get pos() { return pos; }, volgende };
   await naar(Math.max(0, Math.min(begin, STAPPEN.length - 1)), huldigNu);
   const duelOpen = DB.duels && DB.duels.find((d) => d.fase === 'open');
   if (duelOpen) { DUELNU = duelOpen.id; duelGezien = ''; toonDuel(false); }

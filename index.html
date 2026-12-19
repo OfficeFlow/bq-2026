@@ -74,6 +74,12 @@
   .melding { font-size: 14px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.08); } .melding.weg { color: #FF8C9B; font-weight: 600; }
   small { color: rgba(255,255,255,.6); }
   .munt { position: fixed; top: -60px; z-index: 50; pointer-events: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFF3B0, #E9B949 55%, #B8860B); border: 2px solid #8a6508; box-shadow: 0 2px 6px rgba(0,0,0,.4); animation: val linear forwards; }
+  .schermflits { position: fixed; inset: 0; z-index: 60; pointer-events: none; animation: sflits 1.2s ease-out forwards; }
+  .schermflits.goed { background: radial-gradient(circle at 50% 40%, #7DFFC4, #1FA878 60%, #0B5E44); }
+  .schermflits.fout { background: radial-gradient(circle at 50% 40%, #FF9AA6, #D62A45 60%, #7A1020); }
+  @keyframes sflits { 0% { opacity: 0; } 8% { opacity: .92; } 22% { opacity: .35; } 36% { opacity: .85; } 100% { opacity: 0; } }
+  .snip { position: fixed; top: -24px; z-index: 55; pointer-events: none; border-radius: 2px; animation: val linear forwards; }
+  @media (prefers-reduced-motion: reduce) { .schermflits { animation-duration: .01s; } .snip { display: none; } }
   @keyframes val { 0% { transform: translateY(0) rotateY(0deg); opacity: 1; } 85% { opacity: 1; } 100% { transform: translateY(115vh) rotateY(1080deg); opacity: 0; } }
   body.scherm main { max-width: none; padding: 3vh 4vw; }
   .st-titel { font-family: Georgia, serif; color: var(--goud); font-size: 7vh; text-align: center; letter-spacing: .12em; margin: 2vh 0 1vh; }
@@ -309,6 +315,38 @@ function munten(n) {
   }
   if (navigator.vibrate) navigator.vibrate(120);
 }
+// De telefoon doet mee met de show: trillen, groen of rood flitsen en confetti bij een uitslag.
+function schermFlits(soort) { const f = document.createElement("div"); f.className = "schermflits " + soort; document.body.appendChild(f); setTimeout(() => f.remove(), 1300); }
+function snippers(n = 70) {
+  const kleuren = ["#E9B949", "#35B58A", "#C8283F", "#4C8DFF", "#FFFFFF", "#B66DFF"];
+  for (let i = 0; i < n; i++) {
+    const m = document.createElement("div"); m.className = "snip";
+    m.style.width = 6 + Math.random() * 8 + "px"; m.style.height = 10 + Math.random() * 12 + "px"; m.style.left = Math.random() * 98 + "vw"; m.style.background = kleuren[i % kleuren.length];
+    m.style.animationDuration = 1.6 + Math.random() * 1.8 + "s"; m.style.animationDelay = Math.random() * 0.8 + "s";
+    document.body.appendChild(m); setTimeout(() => m.remove(), 4600);
+  }
+}
+let fxGezien = null, onthulTot = 0;
+const ONTHUL_WACHT = 4500;   // zo lang duurt de spanning op het grote scherm: de telefoon verklapt de uitslag niet eerder
+function telefoonFx(d) {
+  const nu = [], m = d.mijn, du = d.duel;
+  if (d.vraag && d.fase !== "open" && m && (m.status === "goed" || m.status === "fout")) nu.push(["v" + d.vraag.id + m.status, m.status]);
+  if (du && (du.rol === "van" || du.rol === "naar") && du.fase === "klaar" && du.winnaar) nu.push(["d" + du.id, du.ik_won ? "win" : "fout"]);
+  if (d.fase === "stand" && d.stand && d.stand.length > 1 && d.stand[0].ik && d.stand[0].fiches > d.stand[1].fiches) nu.push(["s" + (d.vraag ? d.vraag.id : 0), "eerste"]);
+  if (fxGezien === null) { fxGezien = new Set(nu.map((x) => x[0])); return; }   // eerste keer laden: niks afspelen
+  for (const [sleutel, soort] of nu) {
+    if (fxGezien.has(sleutel)) continue;
+    fxGezien.add(sleutel);
+    if (sleutel[0] === "v") {
+      // de uitslag van een vraag: eerst het grote scherm, dan pas de telefoon
+      onthulTot = Date.now() + ONTHUL_WACHT;
+      setTimeout(() => { if (soort === "fout") { schermFlits("fout"); if (navigator.vibrate) navigator.vibrate(450); } else { schermFlits("goed"); snippers(60); if (navigator.vibrate) navigator.vibrate([70, 60, 70]); } sig = ""; if (T) tekenTeam(); }, ONTHUL_WACHT);
+      continue;
+    }
+    if (soort === "fout") { schermFlits("fout"); if (navigator.vibrate) navigator.vibrate(450); }
+    else { schermFlits("goed"); snippers(soort === "goed" ? 60 : 110); if (navigator.vibrate) navigator.vibrate(soort === "goed" ? [70, 60, 70] : [80, 60, 80, 60, 220]); }
+  }
+}
 async function pollTeam() {
   if (!token) return;
   try {
@@ -318,7 +356,8 @@ async function pollTeam() {
     const andereVraag = !T || (T.vraag && T.vraag.id) !== (d.vraag && d.vraag.id) || T.waarde !== d.waarde;
     if (andereVraag) { gekozen = null; inzetKeuze = null; tekst = ""; fout = ""; }
     if (!T || (T.duel && T.duel.id) !== (d.duel && d.duel.id)) duelTekst = "";
-    if (toon === null || d.fase !== "open") { if (toon !== null && d.fiches > toon) munten(d.fiches - toon); toon = d.fiches; }
+    try { telefoonFx(d); } catch (e) { /* effecten mogen de app nooit stoppen */ }
+    if (toon === null || (d.fase !== "open" && Date.now() >= onthulTot)) { if (toon !== null && d.fiches > toon) munten(d.fiches - toon); toon = d.fiches; }
     d.toon = toon;
     T = d; if (s !== sig) { sig = s; tekenTeam(); }
   } catch (e) { /* even geen verbinding: volgende poging */ }
@@ -392,11 +431,12 @@ function tekenTeam() {
     } else {
       if (!m || !m.antwoord) h += `<div class="groot fout">Niets ingestuurd</div>${m && m.delta ? `<p class="sub midden">${m.delta} fiches</p>` : ""}`;
       else {
-        const st = m.status === "goed" ? ["goed", "Goed!"] : m.status === "fout" ? ["fout", "Fout"] : ["wacht", "De bank kijkt na…"];
+        const geheim = Date.now() < onthulTot && m.status !== "open";
+        const st = geheim ? ["wacht", "Kijk naar het scherm…"] : m.status === "goed" ? ["goed", "Goed!"] : m.status === "fout" ? ["fout", "Fout"] : ["wacht", "De bank kijkt na…"];
         h += `<p class="sub">Jullie antwoord: <b>${esc(m.antwoord)}</b></p><div class="groot ${st[0]}">${st[1]}</div>`;
-        if (m.status !== "open" && v.modus !== "bank" && !uit) h += `<p class="sub midden">${m.delta > 0 ? "+" : ""}${m.delta} ${Math.abs(m.delta) === 1 ? "fiche" : "fiches"}</p>`;
+        if (m.status !== "open" && v.modus !== "bank" && !uit && !geheim) h += `<p class="sub midden">${m.delta > 0 ? "+" : ""}${m.delta} ${Math.abs(m.delta) === 1 ? "fiche" : "fiches"}</p>`;
       }
-      if (m && m.shot === "ja") h += `<div class="shotje">🥃 1 shotje!</div>`;
+      if (m && m.shot === "ja" && Date.now() >= onthulTot) h += `<div class="shotje">🥃 1 shotje!</div>`;
       else if (m && m.shot === "vol" && d.shots) h += `<p class="sub midden">Geen shotje: je max van ${d.shots.max} deze ronde is op.</p>`;
       if (v.modus === "bank" && d.bank && !uit) {
         h += `<p class="sub midden">Stapel: <b>${d.bank.stapel}</b></p>`;
