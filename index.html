@@ -390,8 +390,8 @@ function tekenTeam() {
     const nieuw = !ls.get("bq_missie_gezien");
     if (nieuw && !missieOpen && !ls.get("bq_missie_tril")) { ls.set("bq_missie_tril", "1"); if (navigator.vibrate) navigator.vibrate([60, 80, 60, 80, 220]); }
     h += missieOpen
-      ? `<div class="kaart missie"><div class="label">Geheime opdracht · ${esc(mis.titel)}</div><p class="missietekst">${esc(mis.tekst)}</p><p class="sub">Alleen onder de spelers: Jesse en Mark tellen niet mee. Niemand mag weten dat dit een opdracht is. Voor de pauze komt alles uit. Gelukt: 2 fiches.</p><button class="breed" id="missieknop">Verberg</button></div>`
-      : `<button class="missieknop${nieuw ? " nieuw" : ""}" id="missieknop">🤫 Geheime opdracht · tik om te lezen</button>`;
+      ? `<div class="kaart missie"><div class="label">Geheime opdracht · ${esc(mis.titel)}</div><p class="missietekst">${esc(mis.tekst)}</p><p class="sub">Jullie zijn het enige duo met een geheime opdracht, dus laat het niet opvallen. Lukt het zonder dat iemand het doorheeft, dan kunnen jullie iets winnen.</p><button class="breed" id="missieknop">Verberg</button></div>`
+      : `<button class="missieknop${nieuw ? " nieuw" : ""}" id="missieknop">🤫 Alleen voor jullie · tik om te lezen</button>`;
   }
   const uit = !d.blut_koop && !!(d.uit || (d.fase !== "open" && (d.toon ?? d.fiches) <= 0));
   if (d.blut_koop) { if (d.fiches <= 0) h += `<div class="kaart midden" style="border-color:var(--rood)"><div class="label">Blut</div><h1>Geen fiches meer</h1><p class="sub">Koop 3 fiches. Prijs: één shotje, nu meteen.</p><button class="breed rood" id="koop">Koop 3 fiches 🥃</button></div>`; }

@@ -8097,10 +8097,10 @@ SC.opdrachten = {
     kop(null); plakkatenWeg(); lampen(); iedereenThuis(); zetTafel({}); S.alleStaat('');
     if (f === 'intro') {
       S.focus(null); S.shot('totaal', c.animeer ? 2.4 : 1); S.licht(c.animeer ? 'spanning' : 'show');
-      laag(`<div class="waas midden"></div>${middenKaart('Geheim', 'De geheime opdrachten', `Sinds ronde 2 had elk duo een geheime opdracht op de telefoon. Nu komt alles uit. Gelukt zonder dat iemand het doorhad: ${MISSIE_PLUS} fiches van de bank.`)}`);
+      laag(`<div class="waas midden"></div>${middenKaart('Geheim', 'De geheime opdrachten', `Elk duo dacht dat het de enige was met een geheime opdracht. Niet dus: jullie hadden er allemaal een. Gelukt zonder dat iemand het doorhad: ${MISSIE_PLUS} fiches van de bank.`)}`);
       S.schermen.tekst('Geheim', 'De opdrachten');
       if (c.animeer) { geluid.trom(1.6); S.alleStaat('schrik'); later(1700, () => { geluid.onthul(); flits(); S.licht('show'); S.alleStaat('oeh'); S.publiek(1.8); }); later(3600, () => { S.alleStaat(''); S.publiek(0.8); }); }
-      sr(`De geheime opdrachten. Elk duo had een geheime opdracht op de telefoon. Gelukt: ${MISSIE_PLUS} fiches.`);
+      sr(`De geheime opdrachten. Elk duo dacht de enige te zijn, maar jullie hadden er allemaal een. Gelukt: ${MISSIE_PLUS} fiches.`);
       return;
     }
     const id = +f.split('-')[1], d = DUO(id); if (!d) { laag(''); return; }
