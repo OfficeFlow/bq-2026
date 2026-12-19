@@ -74,6 +74,12 @@
   .melding { font-size: 14px; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,.08); } .melding.weg { color: #FF8C9B; font-weight: 600; }
   small { color: rgba(255,255,255,.6); }
   .munt { position: fixed; top: -60px; z-index: 50; pointer-events: none; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #FFF3B0, #E9B949 55%, #B8860B); border: 2px solid #8a6508; box-shadow: 0 2px 6px rgba(0,0,0,.4); animation: val linear forwards; }
+  .missieknop { display: block; width: 100%; margin: 0 0 14px; padding: 14px 16px; border-radius: 14px; border: 2px dashed var(--goud); background: rgba(233,185,73,.12); color: var(--goud); font: inherit; font-weight: 800; font-size: 16px; text-align: center; }
+  .missieknop.nieuw { animation: missiepuls 1.1s ease-in-out infinite; }
+  @keyframes missiepuls { 0%, 100% { box-shadow: 0 0 0 0 rgba(233,185,73,0); } 50% { box-shadow: 0 0 0 8px rgba(233,185,73,.3); background: rgba(233,185,73,.28); } }
+  .kaart.missie { border: 2px solid var(--goud); box-shadow: 0 0 0 3px rgba(233,185,73,.2), 0 10px 30px rgba(0,0,0,.35); }
+  .missietekst { font-size: 21px; line-height: 1.3; font-weight: 800; margin: 12px 0 10px; }
+  @media (prefers-reduced-motion: reduce) { .missieknop.nieuw { animation: none; } }
   .schermflits { position: fixed; inset: 0; z-index: 60; pointer-events: none; animation: sflits 1.2s ease-out forwards; }
   .schermflits.goed { background: radial-gradient(circle at 50% 40%, #7DFFC4, #1FA878 60%, #0B5E44); }
   .schermflits.fout { background: radial-gradient(circle at 50% 40%, #FF9AA6, #D62A45 60%, #7A1020); }
@@ -326,6 +332,19 @@ function snippers(n = 70) {
     document.body.appendChild(m); setTimeout(() => m.remove(), 4600);
   }
 }
+// Geheime opdrachten: vanaf ronde 2 krijgt elk duo er een op de telefoon. De show gebruikt dezelfde lijst en dezelfde verdeling
+// (de duo's op alfabet), en onthult ze voor de pauze.
+const MISSIES = [{"titel": "Het codewoord", "tekst": "Gebruik het woord 'paprika' drie keer in een gewoon gesprek. Niemand mag vragen waarom."}, {"titel": "De proost", "tekst": "Zorg dat een ander duo met jullie proost. Zij moeten zelf het glas heffen, jullie vragen er niet om."}, {"titel": "De spiegel", "tekst": "Kies één speler van een ander duo. Doe twee vragen lang alles na wat hij met zijn handen en armen doet."}, {"titel": "De slijmbal", "tekst": "Geef Mark drie overdreven complimenten over hoe goed hij de bank doet. Hij mag niet doorhebben dat het moet."}, {"titel": "De stellige", "tekst": "Roep bij drie vragen hardop een fout antwoord, alsof je het zeker weet. Minstens één ander duo moet erop reageren."}, {"titel": "De loopjongen", "tekst": "Laat iemand van een ander duo iets voor jullie halen of aangeven. Een drankje, een servet, maakt niet uit."}, {"titel": "De oorwurm", "tekst": "Eén van jullie neuriet steeds hetzelfde liedje. Geslaagd als iemand van een ander duo meezingt of zegt welk liedje het is."}, {"titel": "De tafeltik", "tekst": "Elke keer dat Jesse 'fiches' zegt, tikken jullie allebei twee keer op tafel. Hou het vol tot de pauze zonder dat iemand ernaar vraagt."}];
+const MISSIE_RONDES = ["Ronde 2", "Ronde 3", "Ronde 4"];
+let missieOpen = false;
+const naamOrde = (a, b) => { a = String(a).toLowerCase(); b = String(b).toLowerCase(); return a < b ? -1 : a > b ? 1 : 0; };
+function missieVan(d) {
+  if (d.stand && d.stand.length) ls.set("bq_duos", JSON.stringify(d.stand.map((r) => r.naam)));
+  if (!d.vraag || !MISSIE_RONDES.includes(d.vraag.ronde)) return null;
+  let namen = []; try { namen = JSON.parse(ls.get("bq_duos") || "[]"); } catch (e) { namen = []; }
+  const k = namen.slice().sort(naamOrde).indexOf(d.team);
+  return k < 0 ? null : MISSIES[k % MISSIES.length];
+}
 let fxGezien = null, onthulTot = 0;
 const ONTHUL_WACHT = 4500;   // zo lang duurt de spanning op het grote scherm: de telefoon verklapt de uitslag niet eerder
 function telefoonFx(d) {
@@ -366,6 +385,14 @@ function tekenTeam() {
   const actief = document.activeElement && document.activeElement.tagName === "INPUT" ? document.activeElement.id : null;
   const d = T, v = d.vraag, m = d.mijn;
   let h = kop(`<div class="fiches">${d.toon ?? d.fiches} fiches</div>`);
+  const mis = missieVan(d);
+  if (mis) {
+    const nieuw = !ls.get("bq_missie_gezien");
+    if (nieuw && !missieOpen && !ls.get("bq_missie_tril")) { ls.set("bq_missie_tril", "1"); if (navigator.vibrate) navigator.vibrate([60, 80, 60, 80, 220]); }
+    h += missieOpen
+      ? `<div class="kaart missie"><div class="label">Geheime opdracht · ${esc(mis.titel)}</div><p class="missietekst">${esc(mis.tekst)}</p><p class="sub">Niemand mag weten dat dit een opdracht is. Voor de pauze komt alles uit. Gelukt: 2 fiches.</p><button class="breed" id="missieknop">Verberg</button></div>`
+      : `<button class="missieknop${nieuw ? " nieuw" : ""}" id="missieknop">🤫 Geheime opdracht · tik om te lezen</button>`;
+  }
   const uit = !d.blut_koop && !!(d.uit || (d.fase !== "open" && (d.toon ?? d.fiches) <= 0));
   if (d.blut_koop) { if (d.fiches <= 0) h += `<div class="kaart midden" style="border-color:var(--rood)"><div class="label">Blut</div><h1>Geen fiches meer</h1><p class="sub">Koop 3 fiches. Prijs: één shotje, nu meteen.</p><button class="breed rood" id="koop">Koop 3 fiches 🥃</button></div>`; }
   else if (uit) h += `<div class="kaart midden" style="border-color:var(--rood);padding:12px 14px"><div class="label">Blut · uit de strijd</div><p class="sub" style="margin:6px 0 0">Geen fiches meer, dus jullie kunnen niet meer winnen. Jullie spelen wel gewoon mee: een fout antwoord blijft 1 shotje.</p></div>`;
@@ -458,6 +485,7 @@ function tekenTeam() {
   }
   h += `<p class="midden"><small>${esc(d.team)}${d.shots && d.shots.max > 0 && d.shots.totaal > 0 ? " · 🥃 " + d.shots.totaal + (d.shots.totaal === 1 ? " shotje" : " shotjes") : ""} · verlaat deze pagina niet tijdens een vraag</small></p>`;
   app.innerHTML = h;
+  const mk = document.getElementById("missieknop"); if (mk) mk.onclick = () => { missieOpen = !missieOpen; ls.set("bq_missie_gezien", "1"); tekenTeam(); };
   const a = document.getElementById("antw"); if (a) a.oninput = () => { tekst = a.value; };
   const al = document.getElementById("allin"); if (al) al.oninput = () => { inzetKeuze = al.value === "" ? null : +al.value; };
   app.querySelectorAll("[data-o]").forEach((b) => b.onclick = () => { gekozen = b.dataset.o; tekenTeam(); });
