@@ -8085,8 +8085,8 @@ SC.eind = {
 
 
 /* ---------- geheime opdrachten ----------
-   Vanaf ronde 2 heeft elk duo een geheime opdracht op de telefoon (zie index.html: dezelfde lijst, dezelfde verdeling).
-   Voor de pauze komt alles uit: per duo de opdracht in beeld, de groep oordeelt en Jesse keurt met G (gelukt, 2 fiches) of F (mislukt). */
+   Elk duo krijgt op een eigen moment een geheime opdracht op de telefoon (zie index.html: dezelfde lijst, dezelfde verdeling).
+   Na de laatste ronde, voor de prijzen, komt alles uit: per duo de opdracht in beeld, de groep oordeelt en Jesse keurt met G (gelukt, 2 fiches) of F (mislukt). */
 const MISSIES = [{"titel": "Het codewoord", "tekst": "Gebruik het woord 'paprika' drie keer in een gesprek met andere duo's. Niemand mag vragen waarom."}, {"titel": "De proost", "tekst": "Zorg dat een ander duo met jullie proost. Zij moeten zelf het glas heffen, jullie vragen er niet om."}, {"titel": "Het sterke verhaal", "tekst": "Vertel een ander duo een compleet verzonnen verhaal over iets wat jullie hebben meegemaakt. Geslaagd als zij het geloven en erop doorvragen."}, {"titel": "De slijmbal", "tekst": "Geef één speler van een ander duo drie overdreven complimenten in gewone gesprekken. Hij mag niet doorhebben dat het moet."}, {"titel": "De stellige", "tekst": "Praat een ander duo een fout antwoord aan, alsof je het zeker weet. Geslaagd als zij erover gaan twijfelen of erop reageren."}, {"titel": "De loopjongen", "tekst": "Laat iemand van een ander duo iets voor jullie halen of aangeven. Een drankje, een servet, maakt niet uit."}, {"titel": "De oorwurm", "tekst": "Eén van jullie neuriet steeds hetzelfde liedje. Geslaagd als iemand van een ander duo meezingt of zegt welk liedje het is."}, {"titel": "De papegaai", "tekst": "Herhaal in gesprekken vijf keer het laatste woord van wat iemand van een ander duo zegt. Hij mag er niks van zeggen."}], MISSIE_PLUS = 2;
 const naamOrde = (a, b) => { a = String(a).toLowerCase(); b = String(b).toLowerCase(); return a < b ? -1 : a > b ? 1 : 0; };
 function missieVan(d) { const namen = DUOS.map((x) => x.naam).sort(naamOrde), k = namen.indexOf(d.naam); return MISSIES[(k < 0 ? 0 : k) % MISSIES.length]; }
@@ -8445,8 +8445,9 @@ function bouwScript() {
     if (r === 'Ronde 4') { s.push({ type: 'stand', titel: 'Tussenstand', sub: 'Na ronde 4', rad: true }); s.push({ type: 'rad', key: 'na-ronde-4' }); }
     // na elke andere ronde een korte tussenstand (niet vlak voor de finale: daar komt al een stand)
     else if (r !== 'Finale' && k + 1 < rondes.length && rondes[k + 1] !== 'Finale') s.push({ type: 'stand', titel: 'Tussenstand', sub: 'Na ' + r.toLowerCase() });
-    if (r === pauzeNa) { if (rondes.includes('Ronde 2')) s.push({ type: 'opdrachten' }); s.push({ type: 'pauze' }); }
+    if (r === pauzeNa) s.push({ type: 'pauze' });
   });
+  s.push({ type: 'opdrachten' });
   s.push({ type: 'prijzen' });
   s.push({ type: 'eind' });
   s.push({ type: 'huldiging' });
