@@ -665,7 +665,7 @@ button { font: inherit; }
       <dt><kbd>M</kbd></dt><dd>Geluid aan of uit.</dd>
       <dt><kbd>Q</kbd></dt><dd>Lichtere beeldkwaliteit als de laptop het zwaar heeft.</dd>
       <dt><kbd>+</kbd> <kbd>−</kbd></dt><dd>Tijdens de pauze: een minuut erbij of eraf op de klok.</dd>
-      <dt><kbd>X</kbd></dt><dd>De grap: het beeld valt uit, de bank is zogenaamd gekraakt en dan springt er een spook in beeld. Duurt 15 seconden, kost geen fiches. Esc stopt hem.</dd>
+      <dt><kbd>X</kbd></dt><dd>Schrikmoment: er springt een gillend spook in beeld. Duurt twee seconden.</dd>
       <dt><kbd>G</kbd> <kbd>F</kbd></dt><dd>Bij de geheime opdrachten: gelukt (2 fiches) of mislukt.</dd>
       <dt><kbd>H</kbd></dt><dd>Dit overzicht.</dd>
     </dl>
@@ -6465,15 +6465,22 @@ const geluid = (() => {
     ruisLang(dur = 1.6) { zwel(dur, 3200, 0.4, 0.3, 0, 'highpass', 0.05); zwel(dur, 900, 0.5, 0.16, 0, 'bandpass', 0.05); },
     piep(t0 = 0) { toon(1480, 0.09, 'sine', 0.08, t0); },
     // de gil van het spook: hoge zaagtanden die omhoog schieten, met trilling en scherpe ruis
-    gil(dur = 1.4) {
+    gil(dur = 1.9) {
       const a = klaar(); if (!a) return;
-      const t = a.currentTime, uit = a.createGain(), lfo = a.createOscillator(), lg = a.createGain(), vorm = a.createBiquadFilter();
-      uit.gain.setValueAtTime(0.0001, t); uit.gain.exponentialRampToValueAtTime(0.95, t + 0.03); uit.gain.setValueAtTime(0.95, t + dur * 0.7); uit.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      vorm.type = 'bandpass'; vorm.frequency.value = 2300; vorm.Q.value = 0.7; vorm.connect(uit); uit.connect(master);
-      lfo.frequency.value = 13; lg.gain.value = 70; lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + 0.1);
-      [760, 1015, 1530, 2290].forEach((f, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = i % 2 ? 'square' : 'sawtooth'; o.frequency.setValueAtTime(f * 0.55, t); o.frequency.exponentialRampToValueAtTime(f * 1.25, t + 0.09); o.frequency.exponentialRampToValueAtTime(f * (1.05 + i * 0.03), t + dur); lg.connect(o.frequency); g.gain.value = 0.32 - i * 0.05; o.connect(g).connect(vorm); o.start(t); o.stop(t + dur + 0.05); });
-      const r = a.createBufferSource(), rf = a.createBiquadFilter(), rg = a.createGain(); r.buffer = ruis; r.loop = true; rf.type = 'highpass'; rf.frequency.value = 2600; rg.gain.value = 0.42; r.connect(rf).connect(rg).connect(uit); r.start(t); r.stop(t + dur + 0.05);
-      toon(52, 1.1, 'sine', 0.8, 0, 0.5); geruis(0.3, 160, 0.7, 0.7, 0, 'lowpass');
+      const t = a.currentTime, uit = a.createGain(), vervorm = a.createWaveShaper(), som = a.createGain(), lfo = a.createOscillator(), lg = a.createGain(), ruw = a.createOscillator(), rg = a.createGain();
+      const kromme = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; kromme[i] = Math.tanh(x * 5); } vervorm.curve = kromme;
+      uit.gain.setValueAtTime(0.0001, t); uit.gain.exponentialRampToValueAtTime(1.5, t + 0.04); uit.gain.setValueAtTime(1.5, t + dur * 0.78); uit.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      som.connect(vervorm); vervorm.connect(uit); uit.connect(a.destination);
+      // de stem: twee zaagtanden die omhoog uithalen, met trilling en een rauwe rand
+      lfo.frequency.setValueAtTime(7, t); lfo.frequency.linearRampToValueAtTime(11, t + dur); lg.gain.value = 38; lfo.connect(lg); lfo.start(t); lfo.stop(t + dur + 0.1);
+      ruw.type = 'sawtooth'; ruw.frequency.value = 71; rg.gain.value = 90; ruw.connect(rg); ruw.start(t); ruw.stop(t + dur + 0.1);
+      const stem = a.createGain(); stem.gain.value = 1;
+      [1, 1.007, 2.01].forEach((m, i) => { const o = a.createOscillator(), g = a.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(520 * m, t); o.frequency.exponentialRampToValueAtTime(1180 * m, t + 0.12); o.frequency.linearRampToValueAtTime(1320 * m, t + dur * 0.45); o.frequency.linearRampToValueAtTime(1040 * m, t + dur); lg.connect(o.frequency); rg.connect(o.frequency); g.gain.value = i === 2 ? 0.25 : 0.5; o.connect(g).connect(stem); o.start(t); o.stop(t + dur + 0.05); });
+      // formanten van een open mond ("aaah") maken er een stem van
+      [[950, 6, 1], [1500, 8, 0.8], [2900, 9, 0.9], [3700, 10, 0.5]].forEach(([f, q, g]) => { const b = a.createBiquadFilter(), gg = a.createGain(); b.type = 'bandpass'; b.frequency.value = f; b.Q.value = q; gg.gain.value = g; stem.connect(b); b.connect(gg).connect(som); });
+      // adem en gekrijs
+      const r = a.createBufferSource(), rf = a.createBiquadFilter(), rgain = a.createGain(); r.buffer = ruis; r.loop = true; rf.type = 'bandpass'; rf.frequency.value = 3200; rf.Q.value = 0.8; rgain.gain.value = 0.22; r.connect(rf).connect(rgain).connect(som); r.start(t); r.stop(t + dur + 0.05);
+      toon(48, 0.9, 'sine', 0.9, 0, 0.5); geruis(0.25, 150, 0.7, 0.8, 0, 'lowpass');
     },
     hart(t0 = 0, s = 1) { toon(62, 0.17, 'sine', 0.6 * s, t0, 0.7); toon(124, 0.1, 'triangle', 0.16 * s, t0, 0.6); toon(55, 0.22, 'sine', 0.42 * s, t0 + 0.18, 0.7); toon(110, 0.12, 'triangle', 0.1 * s, t0 + 0.18, 0.6); },
     bel(n = 3) { for (let i = 0; i < n; i++) { const t = i * 0.3; toon(1318.5, 1.3, 'sine', 0.16, t); toon(1975.5, 0.9, 'sine', 0.09, t); toon(2637, 0.6, 'triangle', 0.05, t); toon(3322, 0.35, 'sine', 0.03, t); geruis(0.03, 4200, 3, 0.16, t); } },
@@ -6535,7 +6542,7 @@ const fx = (() => {
   const el = document.createElement('div'); el.id = 'fx'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = '<div class="fx-sfeer"></div><div class="fx-hart"></div><div class="fx-alarm"></div><div class="fx-goud"></div><div class="fx-los" id="fx-los"></div>';
   stage.insertBefore(el, $('#roep'));
-  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 21-12 11:09</div>');
+  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 21-12 11:22</div>');
   const los = el.lastChild; let klokjes = [], drukKlok = 0, jackpotTot = 0, sfeerNu = null;
   const straks = (ms, fn) => { const id = setTimeout(fn, ms); klokjes.push(id); return id; };
   const blok = (html, ms) => { const d = document.createElement('div'); d.className = 'fx-blok'; d.innerHTML = html; los.appendChild(d); straks(ms, () => d.remove()); return d; };
@@ -6748,26 +6755,9 @@ const storing = (() => {
     start() {
       if (bezig || !S) return;
       bezig = true; el = document.createElement('div'); el.id = 'storing'; el.setAttribute('aria-hidden', 'true'); stage.appendChild(el);
-      sr('Storing in beeld. Dit hoort bij de show.');
-      // 1. het beeld hapert en valt weg
-      stage.classList.add('is-glitch'); geluid.stroomUit(); S.alleStaat('schrik');
-      T(750, () => { stage.classList.remove('is-glitch'); zet('is-ruis', '<p class="st-geen">Geen signaal</p>'); ruisAan(); geluid.ruisLang(1.7); S.licht('uit'); S.publiek(0.2); });
-      // 2. alarm: de bank is gekraakt en de fiches lopen leeg
-      T(2500, () => {
-        const rijen = DUOS.map((d) => `<div class="st-rij"><i style="background:${d.kleur}"></i><span>${esc(d.naam)}</span><b data-n="${Math.max(0, teamS(d.id).fiches)}">${Math.max(0, teamS(d.id).fiches)}</b></div>`).join('');
-        zet('is-alarm', `<div class="st-kraak"><small>Alarm · kluis open</small><h1>De bank is gekraakt</h1><p>Iemand sluist alle fiches weg…</p><div class="st-lijst">${rijen}</div></div>`);
-        geluid.sirene(3.4); geluid.boom();
-        const t0 = performance.now();
-        telKlok = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / 3000); el.querySelectorAll('.st-rij b').forEach((b) => { const n = Math.round(+b.dataset.n * (1 - k)); if (String(n) !== b.textContent) { b.textContent = n; if (Math.random() < 0.3) geluid.fiche(); } }); if (k >= 1) clearInterval(telKlok); }, 70);
-      });
-      // 3. stilte: het lijkt weer goed te komen
-      T(6400, () => { zet('is-zwart', '<div class="st-herstel"><p>Verbinding herstellen…</p><div class="st-balk"><i></i></div><small>Even geduld</small></div>'); [0, 0.9, 1.8, 2.5].forEach((t) => geluid.piep(t)); });
-      // 4. het schrikmoment
-      const schrik = 9700 + Math.random() * 900;
-      T(schrik, () => { zet('is-spook', `<div class="st-spook">${SPOOK_SVG}</div>`); geluid.gil(1.5); S.schud(0.6); S.alleStaat('schrik'); });
-      // 5. grapje
-      T(schrik + 1650, () => { zet('is-zwart', '<div class="st-grapje"><h1>Grapje.</h1><p>De bank is veilig. Jullie fiches ook.</p></div>'); geluid.juich(2.6, 0.9); later(200, () => geluid.applaus(2.4, 0.8)); });
-      T(schrik + 4600, klaar);
+      // alleen het spook en de schreeuw, zonder aanloop
+      zet('is-spook', `<div class="st-spook">${SPOOK_SVG}</div>`); geluid.gil(1.9); S.schud(0.6); S.alleStaat('schrik');
+      T(1900, klaar);
     },
     stop() { if (bezig) klaar(); },
   };
