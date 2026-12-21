@@ -6489,6 +6489,11 @@ const geluid = (() => {
 const HOEK = `<svg viewBox="0 0 60 60" aria-hidden="true"><g transform="rotate(-45 30 30)"><path d="M30 56 V30" stroke="#8C5E16" stroke-width="2" fill="none"/><path d="M30 46 C22 44 16 38 14 31 C22 33 27 37 30 46Z" fill="#2E8F6C" stroke="#8C5E16" stroke-width="1.1"/><path d="M30 46 C38 44 44 38 46 31 C38 33 33 37 30 46Z" fill="#2E8F6C" stroke="#8C5E16" stroke-width="1.1"/><path d="M30 31 C21 29 17 20 19 9 C24 13 27 17 30 24 C33 17 36 13 41 9 C43 20 39 29 30 31Z" fill="#C8283F" stroke="#8C5E16" stroke-width="1.1"/><circle cx="30" cy="18" r="3.2" fill="#E9B949"/></g></svg>`;
 const HOEKEN = ['lb', 'rb', 'lo', 'ro'].map((k) => `<span class="hoek ${k}">${HOEK}</span>`).join('');
 const laag = (html) => { $('#laag').innerHTML = html || ''; };
+function antwoordGezien(vid, zet) {
+  let l = []; try { l = JSON.parse(sessie.get('bq_show_gezien') || '[]'); } catch (e) { l = []; }
+  if (zet && !l.includes(vid)) { l.push(vid); sessie.set('bq_show_gezien', JSON.stringify(l)); }
+  return l.includes(vid);
+}
 const sr = (t) => { $('#sr').textContent = t; };
 let roepKlok = 0;
 function roep(tekst) {
@@ -6530,6 +6535,7 @@ const fx = (() => {
   const el = document.createElement('div'); el.id = 'fx'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = '<div class="fx-sfeer"></div><div class="fx-hart"></div><div class="fx-alarm"></div><div class="fx-goud"></div><div class="fx-los" id="fx-los"></div>';
   stage.insertBefore(el, $('#roep'));
+  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 21-12 11:05</div>');
   const los = el.lastChild; let klokjes = [], drukKlok = 0, jackpotTot = 0, sfeerNu = null;
   const straks = (ms, fn) => { const id = setTimeout(fn, ms); klokjes.push(id); return id; };
   const blok = (html, ms) => { const d = document.createElement('div'); d.className = 'fx-blok'; d.innerHTML = html; los.appendChild(d); straks(ms, () => d.remove()); return d; };
@@ -7586,7 +7592,7 @@ function popOp(sc, q, vanuitOpen) {
 // Meerkeuze: het goede vak licht op. Open vraag zonder dia: het antwoord verschijnt op de kaart zelf.
 function popOnthul(sc, q) {
   const p = $('#pop'); if (!p || sc.pop !== 'vraag') return;
-  sc.pop = 'antwoord';
+  sc.pop = 'antwoord'; antwoordGezien(q.id, true);
   const d = $('#pop .dia'), af = antwoordFoto(q), vak = $('#pop .pop-vak');
   if (d && af) { d.innerHTML = diaBinnen(q, 'antwoord'); d.classList.add('is-antwoord'); }
   if (d || q.soort === 'getal') {
@@ -7645,6 +7651,7 @@ SC.vraag = {
     }
     // dicht maar nog niet onthuld: de vraag blijft groot staan (na een resultaatvideo komt hij opnieuw binnen)
     if (f === 'onthul' && !resultaat && sc.pop === 'vraag') popOp(sc, q, !(heeftAntwoordVideo(q) && sc.videoKlaar));
+    $('#laag').classList.toggle('na-pop', f === 'onthul' && sc.pop !== 'vraag' && sc.pop !== 'antwoord' && antwoordGezien(q.id));
     S.shot('vraag', c.nieuw ? 1.8 : 0.8);
     if (q.modus === 'waarde') waardeZet(q);
     if (pot) zetPotLabel(potAantal(q));
@@ -8278,6 +8285,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .video-dek { position: absolute; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 14px; cursor: pointer; text-align: center; color: #F6E7C1; background: radial-gradient(ellipse at 50% 40%, #1B2A4A, #070B16 75%); box-shadow: inset 0 0 0 4px rgba(233, 185, 73, .7); }
 .video-dek b { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; font: 900 58px/1 var(--tekst); padding-left: 10px; box-sizing: border-box; color: #1B1205; background: radial-gradient(circle at 38% 30%, #FFF6CF, #F0C24C 55%, #9A6A12); box-shadow: 0 0 40px rgba(240, 194, 76, .6); }
 .video-dek span { font: 700 26px/1.2 var(--tekst); max-width: 90%; }
+#versie { position: absolute; left: 16px; bottom: 8px; z-index: 30; font: 600 15px/1 var(--tekst); color: rgba(255, 255, 255, .5); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { #fx *, .tb-kroon, .tb-kroon svg, .tb-wolk, .tb-wolk i, .tafelflits { animation: none !important; } .tafelflits { display: none; } }
 .pauze { position: absolute; left: 110px; top: 110px; width: 1000px; animation: zachtIn .8s both; }
 .pauze h1 { margin: 20px 0 0; font: italic 900 128px/1 var(--show); padding-bottom: 8px; color: #F6E7C1; text-shadow: 0 4px 0 rgba(58, 30, 0, .55), 0 0 40px rgba(233, 185, 73, .3); }
