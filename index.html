@@ -409,7 +409,7 @@ function tekenTeam() {
   }
   const uit = !d.blut_koop && !!(d.uit || (d.fase !== "open" && (d.toon ?? d.fiches) <= 0));
   if (d.blut_koop) { if (d.fiches <= 0) h += `<div class="kaart midden" style="border-color:var(--rood)"><div class="label">Blut</div><h1>Geen fiches meer</h1><p class="sub">Koop 3 fiches. Prijs: één shotje, nu meteen.</p><button class="breed rood" id="koop">Koop 3 fiches 🥃</button></div>`; }
-  else if (uit) h += `<div class="kaart midden" style="border-color:var(--rood);padding:12px 14px"><div class="label">Blut · uit de strijd</div><p class="sub" style="margin:6px 0 0">Geen fiches meer, dus jullie kunnen niet meer winnen. Jullie spelen wel gewoon mee: een fout antwoord blijft 1 shotje.</p></div>`;
+  else if (uit) h += `<div class="kaart midden" style="border-color:var(--rood);padding:12px 14px"><div class="label">Blut</div><p class="sub" style="margin:6px 0 0">Geen fiches meer. Neem een adtje: per adtje krijg je 1 fiche van de bank en doe je weer mee. Zonder fiches kun je niet winnen, een fout antwoord blijft 1 shotje.</p></div>`;
   // het duel (steelkaart): als jullie meedoen, staat het bovenaan
   const du = d.duel, inDuel = !!du && (du.rol === "van" || du.rol === "naar"), duelNu = inDuel && du.fase === "open";
   if (duelNu) {
@@ -448,7 +448,7 @@ function tekenTeam() {
         <div class="opties">${(d.anderen || []).map((t) => `<button class="optie ${gekozen === String(t.id) ? "gekozen" : ""}" data-o="${t.id}"><b>${t.id}</b>${esc(t.naam)}</button>`).join("")}</div>
         <div class="inzet">${range(Math.min(v.inzet_min, Math.max(d.fiches, 0)), Math.min(v.inzet_max, Math.max(d.fiches, 0))).map((n) => `<button data-i="${n}" class="${inzetKeuze === n ? "gekozen" : ""}">${n}</button>`).join("")}</div>
         <button class="breed" id="stuur" ${bezig ? "disabled" : ""}>Verstuur</button>${fout ? `<div class="fouttekst">${esc(fout)}</div>` : ""}`;
-    } else if (d.fase === "open" && !(m && m.antwoord && !m.opnieuw)) {
+    } else if (d.fase === "open" && !(m && m.antwoord && (!m.opnieuw || v.modus === "waarde"))) {
       const vooraf = v.inzet_vooraf && !uit, vast = !!m;
       if (vooraf && !vast) {
         h += `<p class="sub">${v.allin ? "All-in: hoeveel fiches zet je in? Goed is verdubbeld, fout is kwijt." : v.soort === "inzet" ? "Gehaald is inzet verdubbeld, niet gehaald is inzet kwijt." : "Zet eerst in. Goed is inzet verdubbeld, fout is inzet kwijt."}</p>`;
@@ -457,7 +457,7 @@ function tekenTeam() {
         h += `<button class="breed" id="zetvast" ${bezig ? "disabled" : ""}>Inzet vastzetten</button>`;
       } else {
         if (vooraf) h += `<p class="sub">Inzet staat vast: <b>${m.inzet}</b> ${m.inzet === 1 ? "fiche" : "fiches"}.</p>`;
-        if (v.modus === "waarde") h += `<p class="sub">${uit ? "" : `Nu goed = <b>${d.waarde}</b> ${d.waarde === 1 ? "fiche" : "fiches"}. `}Eén poging per foto.</p>`;
+        if (v.modus === "waarde") h += `<p class="sub">${uit ? "" : `Nu goed = <b>${d.waarde}</b> ${d.waarde === 1 ? "fiche" : "fiches"}. `}Eén gok per foto: fout is fout.</p>`;
         if (v.modus === "race" && !uit) h += `<p class="sub">De race: eerste goede 3 fiches, tweede 2, alle andere goede 1. Eén poging.</p>`;
         if (v.modus === "pot" && !uit) h += `<p class="sub">De pot: je legt 1 fiche in. Wie het dichtst zit, pakt de pot.</p>`;
         if (v.modus === "bank" && d.bank && !uit) h += `<p class="sub">Je stapel: <b>${d.bank.stapel}</b>. Goed levert nu ${d.bank.reeks + 1} op, fout en je stapel is weg.</p>`;
@@ -468,7 +468,7 @@ function tekenTeam() {
       }
       if (fout) h += `<div class="fouttekst">${esc(fout)}</div>`;
     } else if (d.fase === "open") {
-      h += `<p class="sub">Verstuurd:</p><div class="groot">${esc(m.antwoord)}</div><p class="sub midden">Wacht op de bank.</p>`;
+      h += `<p class="sub">Verstuurd:</p><div class="groot">${esc(m.antwoord)}</div><p class="sub midden">${v.modus === "waarde" && m.status === "fout" ? "Fout gegokt. Bij deze foto mogen jullie niet nog een keer." : "Wacht op de bank."}</p>`;
     } else {
       if (!m || !m.antwoord) h += `<div class="groot fout">Niets ingestuurd</div>${m && m.delta ? `<p class="sub midden">${m.delta} fiches</p>` : ""}`;
       else {

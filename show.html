@@ -6374,7 +6374,7 @@ const geluid = (() => {
   function ctx() {
     if (!ac) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-      ac = new AC();
+      try { ac = new AC({ latencyHint: 'playback' }); } catch (e) { ac = new AC(); }
       const comp = ac.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; comp.connect(ac.destination);
       master = ac.createGain(); master.gain.value = 0.55; master.connect(comp);
       ruis = ac.createBuffer(1, ac.sampleRate * 2, ac.sampleRate); const d = ruis.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -6922,7 +6922,7 @@ function fmtGetal(n) {
 const EXTRA = {"uitleg": {"boedapest ontstond in 1873 uit drie steden buda ": {"uitleg": "Buda, Óbuda en Pest werden in 1873 samengevoegd tot één stad."}, "het parlement en de sint stefanusbasiliek zijn p": {"uitleg": "Een verwijzing naar 896, het jaar waarin de Magyaren zich hier vestigden."}, "wat betekent het woord gulyás goulash eigenlijk": {"uitleg": "De gulyás was de herder die op de poesta het vee hoedde. Zijn stoofpot kreeg zijn naam."}, "paprika is hét symbool van de hongaarse keuken w": {"uitleg": "Uit Midden- en Zuid-Amerika. Via de Ottomanen kwam hij in de 16e eeuw in Hongarije terecht."}, "wat gaat er traditioneel op een lángos het gefri": {"uitleg": "Eerst knoflookolie, dan zure room (tejföl) en geraspte kaas eroverheen."}, "uit hoeveel kruiden en specerijen wordt unicum d": {"uitleg": "Het recept van de familie Zwack is geheim. Een deel rijpt in eikenhouten vaten."}, "veel hongaren klinken nooit met bier waarom niet": {"uitleg": "Na de mislukte revolutie werden in 1849 in Arad 13 generaals geëxecuteerd. De belofte gold 150 jaar, maar veel Hongaren houden zich er nog steeds aan."}, "wat doen vooral oudere hongaren beroemd midden i": {"uitleg": "Op drijvende of stenen schaakborden, met het water tot aan hun borst."}, "de hongaar lászló bíró uit boedapest vond in 193": {"uitleg": "Hij was journalist en baalde van vlekkende vulpennen. In Engeland heet een balpen nog steeds een ‘biro’."}, "wat roep je in hongarije als je proost": {"uitleg": "Na zdraví is Tsjechisch, Kippis Fins en Na zdrowie Pools. Klink dus wel met wijn of pálinka."}, "hoeveel kilometer is het hemelsbreed van amsterd": {"uitleg": "Gemeten van de Dam tot het centrum van Boedapest."}, "hoeveel kamers telt het hongaarse parlementsgebo": {"uitleg": "Het is het grootste gebouw van Hongarije."}, "hoeveel zwembaden heeft het széchenyi bad": {"uitleg": "15 binnen en 3 buiten. Het grootste thermale bad van Europa."}, "hoeveel naamvallen heeft het hongaars het duits ": {"uitleg": "Daarom is Hongaars een van de moeilijkste talen ter wereld."}, "hoeveel letters heeft het langste hongaarse woor": {"uitleg": "Megszentségteleníthetetlenségeskedéseitekért. Succes met uitspreken."}, "op hoeveel manieren kun je een rubiks kubus huss": {"uitleg": "Precies 43.252.003.274.489.856.000. De pot is voor wie het dichtst bij de juiste orde van grootte zit."}, "hoe lang is de donau van bron tot zwarte zee": {"uitleg": "De rivier stroomt door tien landen, meer dan welke rivier ook."}, "hoeveel mensen zagen queen in 1986 live in het n": {"uitleg": "Op de plek van het Népstadion staat nu de Puskás Aréna."}, "hoe lang is de kettingbrug in meters": {"uitleg": "Geopend in 1849, de eerste vaste brug tussen Buda en Pest."}, "hoeveel forint krijg je voor 100": {"uitleg": "Wie het dichtst zit, mag het volgende rondje in forinten afrekenen."}, "de rekening wat betalen jesse en mark samen in f": {"uitleg": "Je betaalt 500 forint per letter van je naam. Jesse = 2.500 en Mark = 2.000, samen 4.500 forint."}}, "video": {"De man met de bril": {"vraag": "Hoe heet de man met de bril?", "sub": ""}, "De hand": {"vraag": "Wie neemt hier 5 likken?", "sub": "Je ziet alleen de eerste 3 seconden, zonder geluid."}, "De sombrero": {"vraag": "Wat gebeurde er hierna?", "sub": ""}, "Het strandbed": {"vraag": "Wat deed Tijn hierna?", "sub": "Je ziet alleen de eerste 4 seconden, zonder geluid."}, "De fiets": {"vraag": "Wie is dit?", "sub": "Vaag gemaakt en zonder geluid."}, "Stijn in de strandtent": {"vraag": "Wat heeft Stijn erna stiekem thuis gedaan?", "sub": ""}, "De Guinness": {"vraag": "Split Tristan hier de G?", "sub": "Je ziet alleen het begin, zonder geluid. Ja of nee?"}, "De dansbattle": {"vraag": "Wie ging de dansbattle aan?", "sub": "Je ziet alleen de eerste 4 seconden, zonder geluid."}, "De zoen": {"vraag": "Wat gebeurde er hierna?", "sub": ""}}, "finale": {"onderwerp": "De rekening", "sub": "Een raadsel over ons twaalven. Pak pen en papier, je gaat ze nodig hebben.", "verhaal": ["Na de quiz belanden we met z’n twaalven in een ruin bar. Een bier kost 900 forint, een shot Unicum 700 forint en water is gratis. De barman schrijft de hele avond niets op.", "Tristan drinkt vier glazen water. TJ drinkt zes bier en drie shots. Andrew neemt drie bier en één shot, Kevin vier bier, Stijn één bier en Sven alleen drie shots. Gilles houdt het bij twee bier, Tijn bij twee bier en twee shots. Wessel komt een uur later binnen en drinkt twee bier. Gijs heeft er vijf op als hij om half twee naar huis gaat. Jesse drinkt drie bier, Mark drie bier en één shot.", "Om drie uur legt de barman twaalf rekeningen op de bar. ‘Bij mij betaal je niet voor wat je drinkt,’ zegt hij. ‘Je betaalt voor wie je bent.’"], "rekeningen": [["Andrew", "3.000"], ["Gijs", "2.000"], ["Gilles", "3.000"], ["Kevin", "2.500"], ["Sven", "2.000"], ["Stijn", "2.500"], ["Tijn", "2.000"], ["TJ", "1.000"], ["Tristan", "3.500"], ["Wessel", "3.000"], ["Jesse", "?"], ["Mark", "?"]], "citaat": "‘Bij mij betaal je niet voor wat je drinkt. Je betaalt voor wie je bent.’"}};
 const RONDE_INFO = {
   'Ronde 1': { chip: '1', titel: 'De stad', tekst: 'Tien vragen over waar we nu zijn. Opletten bij de tour had zin.', gok: { naam: 'Inzet vooraf', regels: ['Je kent alleen de titel van de ronde.', 'Zet 1 tot 5 fiches in dat jullie minstens 6 van de 10 goed hebben.', 'Gehaald: de bank verdubbelt je inzet. Niet gehaald: inzet kwijt.'] } },
-  'Ronde 2': { chip: '2', titel: 'Wie is deze BN’er?', tekst: 'Tien bekende Nederlanders, flink verpixeld. Elke foto wordt in drie stappen scherper.', gok: { naam: 'Hoe eerder, hoe meer', regels: ['Elke foto wordt in 3 stappen scherper.', 'Goed bij stap 1 = 3 fiches, stap 2 = 2 fiches, stap 3 = 1 fiche.', 'Fout? Bij de volgende stap mag je het nog een keer proberen.'] } },
+  'Ronde 2': { chip: '2', titel: 'Wie is deze BN’er?', tekst: 'Tien bekende Nederlanders, flink verpixeld. Elke foto wordt in drie stappen scherper.', gok: { naam: 'Hoe eerder, hoe meer', regels: ['Elke foto wordt in 3 stappen scherper.', 'Goed bij stap 1 = 3 fiches, stap 2 = 2 fiches, stap 3 = 1 fiche.', 'Je mag per foto maar één keer gokken. Fout is fout, dus kies je moment.'] } },
   'Ronde 3': { chip: '3', titel: 'Hoe goed ken je de groep?', tekst: 'Vragen over ons. Wie hier slecht scoort, moet zich zorgen maken.', gok: { naam: 'Wed op de sukkels', regels: ['Zet 1 tot 3 fiches in op het duo dat deze ronde het slechtst scoort. Op jezelf mag niet.', 'Goed gegokt: inzet verdubbeld. Mis: inzet kwijt.', 'De sukkel zelf betaalt 3 fiches aan de bank.'] } },
   'Ronde 4': { chip: '4', titel: 'Wie zoeken we?', tekst: 'Elk raadsel leidt naar iemand uit de groep. Wie wordt hier bedoeld?', gok: { naam: 'De race', regels: ['Weet je het? Stuur je antwoord meteen in.', 'Eerste goede antwoord = 3 fiches, tweede = 2, alle andere goede antwoorden = 1.', 'Fout ingestuurd? Dan lig je eruit voor dit raadsel.'] } },
   'Ronde 5': { chip: '5', titel: 'Raad het monument', tekst: 'Monumenten van over de hele wereld. Je ziet maar een klein stukje. Welk is het?', gok: { naam: 'Dubbel of niks', regels: ['Zeker van je antwoord? Kies in de app Dubbel of niks.', 'Dubbel en goed = 2 fiches. Dubbel en fout = 1 fiche kwijt.', 'Zonder dubbel: goed = 1 fiche, fout kost niks.'] } },
@@ -7390,9 +7390,9 @@ SC.welkom = {
 SC.regels = {
   fasen: ['regels'],
   toon(sc, f, c) {
-    kop(null); S.focus(null); achterDeSchermen(); plakkatenWeg(); lampen(); zetTafel({}); S.alleStaat('');
+    kop(null); S.focus(null); achterDeSchermen(); DUOS.forEach((d) => S.duoZicht(d.id, true)); plakkatenWeg(); lampen(); zetTafel({}); S.alleStaat('');
     S.shot('totaal', c.animeer ? 1.6 : 0.8); S.licht('show'); S.publiek(0.6);
-    laag('<div class="waas donker"></div><div class="dia"><img src="dia/002.jpg" alt="Spelregels"></div>');
+    laag('<div class="waas donker"></div><div class="dia"><img src="dia/002.jpg?v=2" alt="Spelregels"></div>');
     if (c.animeer) geluid.open();
     sr('De spelregels. Elk duo start met 10 fiches. Elk goed antwoord levert 1 fiche op. Elke ronde heeft een eigen gok. Fout antwoord: 1 shotje per duo.');
   },
@@ -7413,9 +7413,9 @@ SC.duos = {
       return;
     }
     const i = DUOS.indexOf(d);
-    // per team door de tunnel, persoon voor persoon: wie al is voorgesteld staat aan tafel, de rest wacht nog achter de schermen
+    // iedereen staat al aan tafel: de camera gaat per tafel langs
     S.iedereenOpPlek(); S.hostsOpPost();
-    DUOS.forEach((x, k) => { S.podiumAan(x.id, true); tel(x.id).zicht(true); S.duoZicht(x.id, k < i); });
+    DUOS.forEach((x) => { S.podiumAan(x.id, true); tel(x.id).zicht(true); S.duoZicht(x.id, true); });
     S.alleStaat('');
     laag(`<div class="onderbalk"><span class="ob-klein">Duo ${i + 1} van ${N}</span><h2 class="ob-naam folie">${esc(d.naam)}</h2></div>`);
     const naamVan = (k) => (MENSEN[d.spelers[k]] ? MENSEN[d.spelers[k]].naam : 'Gast');
@@ -7428,27 +7428,10 @@ SC.duos = {
       later(200, () => S.duoStaat(id, 'zwaai', 0.45)); later(100, () => { naamtag(0); naamtag(1); });
       return;
     }
-    const g = geldig(), tok = stapToken, nog = () => tok === stapToken;
-    S.focus(null); S.licht('feest'); S.publiek(2.2);
-    // één persoon komt uit de tunnel, met zijn naam erbij, en loopt naar de tafel van zijn duo
-    const binnen = (k) => {
-      balk('', naamVan(k));   // tijdens het binnenlopen alleen de naam
-      S.shot('tunnel', 1.2); S.tunnelShow(k === 0);
-      geluid.zoef(); later(400, () => { geluid.applaus(3, 0.85); geluid.juich(2, 0.6); });
-      naamtag(k);
-      const pop = S.podia.get(id) && S.podia.get(id).poppen[k];
-      if (pop) later(1500, g(() => S.volg(pop.basis, new S.THREE.Vector3(2.4, 1.5, 4.4), new S.THREE.Vector3(0, 1.25, 0))));
-      return S.persoonBinnen(id, k, 3);
-    };
-    (async () => {
-      await binnen(0); if (!nog()) return;
-      S.duoStaat(id, 'zwaai');
-      await new Promise((r) => later(500, r)); if (!nog()) return;
-      await binnen(1); if (!nog()) return;
-      S.focus([id]); S.shot('duo:' + id, 1.6); S.licht('rustig'); S.publiek(1.3);
-      balk(`Duo ${i + 1} van ${N}`, d.naam);
-      S.duoStaat(id, 'zwaai', 0.3); geluid.applaus(2.2, 0.8);
-    })();
+    S.opPlek(id); S.focus([id]); S.shot('duo:' + id, 1.7); S.licht('feest'); S.publiek(2.2);
+    geluid.zoef(); later(350, () => { geluid.applaus(3, 0.85); geluid.juich(2.2, 0.7); });
+    later(700, () => { S.duoStaat(id, 'zwaai', 0.4); naamtag(0); naamtag(1); S.confettiRegen(id, 160); });
+    later(2600, () => { S.licht('rustig'); S.publiek(1.3); });
   },
 };
 
@@ -7726,7 +7709,7 @@ SC.vraag = {
   },
   popWeg(sc, q) {
     if (sc.popWeg) return;
-    sc.popWeg = true; sc.pop = 'weg'; kop(sc);
+    sc.popWeg = true; sc.pop = 'weg'; kop(sc); $('#laag').classList.add('na-pop');
     const p = $('#pop');
     if (p) {
       p.classList.add('is-weg');   // de kaarten in de studio komen meteen tevoorschijn
@@ -8272,6 +8255,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 @keyframes fxKlokP { 0% { transform: scale(1.12); } 100% { transform: scale(1); } }
 .pil.is-druk { color: #fff; background: rgba(170, 20, 40, .9); border-color: #FF9AA6; animation: fxDruk 1s ease-in-out infinite; }
 @keyframes fxDruk { 0%, 100% { box-shadow: 0 0 0 0 rgba(226, 30, 54, .0); transform: none; } 14% { box-shadow: 0 0 44px 12px rgba(226, 30, 54, .85); transform: scale(1.07); } }
+.fx-hart, .fx-alarm, .fx-goud { display: none; }
+#fx.is-spanning .fx-hart, #fx.is-alarm .fx-alarm, #fx.is-jackpot .fx-goud { display: block; }
+#laag.na-pop .vraag-rij, #laag.na-pop > .kaart, #laag.na-pop .uitleg { display: none; }
 @media (prefers-reduced-motion: reduce) { #fx *, .tb-kroon, .tb-kroon svg, .tb-wolk, .tb-wolk i, .tafelflits { animation: none !important; } .tafelflits { display: none; } }
 .pauze { position: absolute; left: 110px; top: 110px; width: 1000px; animation: zachtIn .8s both; }
 .pauze h1 { margin: 20px 0 0; font: italic 900 128px/1 var(--show); padding-bottom: 8px; color: #F6E7C1; text-shadow: 0 4px 0 rgba(58, 30, 0, .55), 0 0 40px rgba(233, 185, 73, .3); }
@@ -8519,7 +8505,7 @@ async function naar(n, vooruit = false) {
     const { i, f } = STAPPEN[n], sc = SCRIPT[i], impl = SC[sc.type];
     const vorige = pos, nieuw = vorige < 0 || STAPPEN[vorige].i !== i;
     if (vorige >= 0 && nieuw) { const oud = SCRIPT[STAPPEN[vorige].i]; if (SC[oud.type].weg) SC[oud.type].weg(oud); S.confetti.wis(); S.spotRad(false); }
-    stapToken++; S.afbreken(); labels.wis('stap'); labels.wis('intro'); labels.wis('rang'); $('#roep').classList.remove('is-aan'); fx.weg();
+    stapToken++; S.afbreken(); labels.wis('stap'); labels.wis('intro'); labels.wis('rang'); $('#roep').classList.remove('is-aan'); fx.weg(); $('#laag').classList.remove('na-pop');
     if (vooruit && impl.actie) { try { await impl.actie(sc, f); } catch (e) { melding(e.message); } }
     if (pollBelofte) await pollBelofte.catch(() => {});
     await ververs(false);
@@ -8793,7 +8779,7 @@ async function opstarten() {
   S.opFrame(() => { labels.update(); karaoke(); }); pas();
   S.shot('lobby', 0); S.licht('uit'); S.publiek(0.2);
   $('#laden').classList.add('is-weg'); setTimeout(() => { $('#laden').style.display = 'none'; }, 1000);
-  loginScherm();
+  if (PINCODE) start(); else loginScherm();
 }
 opstarten();
 })();
