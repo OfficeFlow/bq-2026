@@ -6595,7 +6595,7 @@ const fx = (() => {
   const el = document.createElement('div'); el.id = 'fx'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = '<div class="fx-sfeer"></div><div class="fx-hart"></div><div class="fx-alarm"></div><div class="fx-goud"></div><div class="fx-los" id="fx-los"></div>';
   stage.insertBefore(el, $('#roep'));
-  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 21-12 11:30</div>');
+  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 21-12 18:05</div>');
   const los = el.lastChild; let klokjes = [], drukKlok = 0, jackpotTot = 0, sfeerNu = null;
   const straks = (ms, fn) => { const id = setTimeout(fn, ms); klokjes.push(id); return id; };
   const blok = (html, ms) => { const d = document.createElement('div'); d.className = 'fx-blok'; d.innerHTML = html; los.appendChild(d); straks(ms, () => d.remove()); return d; };
@@ -8799,6 +8799,28 @@ function pas() {
   if (S) { const b = Math.min(W, Math.round(W * SCHAAL * (window.devicePixelRatio || 1))) * KWALITEIT; S.grootte(b, b * H / W); }
 }
 addEventListener('resize', pas);
+// hapert het beeld (minder dan 40 beelden per seconde, twee metingen achter elkaar), dan gaat de kwaliteit een stap omlaag.
+// Omhoog gaat alleen met toets Q, zodat het beeld niet heen en weer springt.
+const KW_STAPPEN = [1, 0.8, 0.62, 0.48];
+let kwAuto = true;
+function kwToon() { const v = $('#versie'); if (v) v.textContent = v.textContent.replace(/ · beeld.*$/, '') + (KWALITEIT < 1 ? ' · beeld ' + Math.round(KWALITEIT * 100) + '%' : ''); }
+(() => {
+  let n = 0, t0 = performance.now(), slecht = 0;
+  const tik = (nu) => {
+    n++;
+    const dt = nu - t0;
+    if (dt >= 2500) {
+      const fps = n * 1000 / dt; n = 0; t0 = nu;
+      // een heel lange meting betekent dat het tabblad weg was: niet meetellen
+      if (kwAuto && S && dt < 4000 && document.visibilityState === 'visible') {
+        slecht = fps < 40 ? slecht + 1 : 0;
+        if (slecht >= 2) { const lager = KW_STAPPEN.find((x) => x < KWALITEIT - 0.01); slecht = 0; if (lager) { KWALITEIT = lager; pas(); kwToon(); } }
+      }
+    }
+    requestAnimationFrame(tik);
+  };
+  requestAnimationFrame(tik);
+})();
 function volledig() { try { if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); else document.exitFullscreen?.(); } catch (e) { /* niet toegestaan */ } }
 function wisselGeluid() { geluid.zet(!geluid.aan()); $('#b-geluid').setAttribute('aria-pressed', String(geluid.aan())); }
 const hulpEl = $('#hulp');
@@ -8820,7 +8842,7 @@ addEventListener('keydown', (e) => {
   else if (k === 'm' || k === 'M') wisselGeluid();
   else if (k === 'f' || k === 'F') volledig();
   else if (k === 'h' || k === 'H' || k === '?') hulp(true);
-  else if (k === 'q' || k === 'Q') { KWALITEIT = KWALITEIT === 1 ? 0.6 : 1; pas(); }
+  else if (k === 'q' || k === 'Q') { const i = KW_STAPPEN.indexOf(KWALITEIT); KWALITEIT = KW_STAPPEN[(i + 1) % KW_STAPPEN.length]; kwAuto = false; pas(); kwToon(); melding('Beeldkwaliteit ' + Math.round(KWALITEIT * 100) + '%'); }
   else if ((k === 'x' || k === 'X') && !DUELNU && !bezig) storing.start();
   else if ((k === '+' || k === '=' || k === '-' || k === '_') && huidig() && huidig().sc.type === 'pauze') { e.preventDefault(); SC.pauze.pas(k === '-' || k === '_' ? -60 : 60); }
 });
