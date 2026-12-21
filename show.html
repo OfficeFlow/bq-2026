@@ -7238,7 +7238,8 @@ function diaRol(q, stadium) {
 function diaBinnen(q, rol) {
   const d = DIA[q.id], v = d.vlak, m = MEDIA[q.id];
   const vid = v && m ? (rol === 'antwoord' ? m.antwoord : rol === 'vraag' ? m.vraag || m.hoofd : null) : null;
-  return `<img src="${d[rol]}" alt="">${vid && vid.video ? `<video src="${vid.url}" playsinline preload="auto" style="left:${v.x * 100}%;top:${v.y * 100}%;width:${v.w * 100}%;height:${v.h * 100}%"></video>` : ''}`;
+  const plek = v ? `left:${v.x * 100}%;top:${v.y * 100}%;width:${v.w * 100}%;height:${v.h * 100}%` : '';
+  return `<img src="${d[rol]}" alt="">${vid && vid.video ? `<video src="${vid.url}" playsinline preload="auto" style="${plek}"></video>${rol === 'vraag' ? `<div class="video-dek" style="${plek}"><b>▶</b><span>Klik om de video te starten</span></div>` : ''}` : ''}`;
 }
 function leesMap(files) {
   for (const f of files) {
@@ -7264,7 +7265,7 @@ function mediaVan(q) {
 // foto naast de vraagkaart na het sluiten: het beeld van de vraag, bij het onthullen het antwoordbeeld
 function fotoVan(q) { const r = diaRol(q, 'vraag'); return r ? DIA[q.id][r] : null; }
 function antwoordFoto(q) { const d = DIA[q.id]; return d && d.antwoord ? d.antwoord : null; }
-function speelMedia() { const v = $('#laag video'); if (v) { try { v.currentTime = 0; } catch (e) { /* nog niet geladen */ } v.play().catch(() => {}); } }
+function speelMedia() { $$('#laag .video-dek').forEach((x) => x.remove()); const v = $('#laag video'); if (v) { try { v.currentTime = 0; } catch (e) { /* nog niet geladen */ } v.play().catch(() => {}); } }
 const waardeHTML = () => `<span class="waarde" id="waarde"><span class="stappen">${[3, 2, 1].map((w) => `<b data-w="${w}">${w}</b>`).join('')}</span><span id="waarde-tekst"></span></span>`;
 function waardeZet(q) {
   const w = DB ? DB.waarde : 3;
@@ -7537,7 +7538,7 @@ function vraagHTML(q, stadium, groot, foto) {
   if (fin && groot) return `<div class="rekeningen">${EXTRA.finale.rekeningen.map(([n, b]) => `<div class="rekening${b === '?' ? ' is-open' : ''}"><span>${esc(n)}</span><b>${b === '?' ? '?' : esc(b) + ' Ft'}</b></div>`).join('')}</div>
     <p class="finale-vraag">${esc(vraagTekst(q))}</p>${EXTRA.finale.citaat ? `<p class="finale-citaat">${esc(EXTRA.finale.citaat)}</p>` : ''}${onder()}`;
   const m = groot ? mediaVan(q) : null;
-  if (m) return `<div class="groot-vak" id="media">${m.video ? `<video src="${m.url}" playsinline preload="auto"></video>` : `<img src="${m.url}" alt="">`}</div><p class="groot-vraag">${esc(vraagTekst(q))}</p>${onder(q.modus === 'waarde' ? waardeHTML() : '')}`;
+  if (m) return `<div class="groot-vak" id="media">${m.video ? `<video src="${m.url}" playsinline preload="auto"></video><div class="video-dek" style="inset:0"><b>▶</b><span>Klik om de video te starten</span></div>` : `<img src="${m.url}" alt="">`}</div><p class="groot-vraag">${esc(vraagTekst(q))}</p>${onder(q.modus === 'waarde' ? waardeHTML() : '')}`;
   const kaart = foto ? `<div class="vraag-rij met-dia"><div class="foto-kader is-dia"><img src="${foto}" alt=""></div>${vraagKaartHTML(q, true)}</div>` : vraagKaartHTML(q);
   return `${kaart}${onder(q.modus === 'waarde' ? waardeHTML() : '')}`;
 }
@@ -7637,7 +7638,7 @@ SC.vraag = {
       if (resultaat) laag(`<div class="dia is-vol" id="dia">${diaBinnen(q, 'antwoord')}</div>`);
       else if (popOpen) {
         laag(popHTML(q, popBinnen(q, rol), { open: true, zacht: !!$('#pop'), onder: q.modus === 'waarde' && sc.stadium === 'vraag' ? waardeHTML() : '' }));
-        pasPop(); speelMedia();
+        pasPop();
       } else if (finPagina) laag('<div class="waas donker"></div>' + vraagHTML(q, 'vraag', true, null));
       else { laag(vraagHTML(q, f === 'open' ? sc.stadium : 'vraag', false, foto)); pasVraag(); }
       if (!rol && !resultaat && !finPagina && sc.stadium === 'vraag') { const alle = rondeVragen(q.ronde); S.schermen.vraag(`Vraag ${alle.indexOf(q) + 1} van ${alle.length}`, vraagTekst(q)); }
@@ -7922,10 +7923,10 @@ SC.stand = {
     S.alleStaat(''); S.publiek(0.6); if (c.animeer) geluid.open();
     const plaatsNr = {}; let vorige = null, p = 0;
     rang.forEach((id, i) => { if (vorige === null || saldo(id) !== saldo(vorige)) p = i + 1; plaatsNr[id] = p; vorige = id; });
-    const metRad = sc.rad;
+    const metRad = sc.rad, radId = metRad ? radDuo().id : null;
     const onthul = (id) => {
       const eerste = plaatsNr[id] === 1, laatste = plaatsNr[id] === plaatsNr[rang[rang.length - 1]] && !eerste;
-      labels.maak(`<div class="rang${eerste ? ' is-eerste' : ''}${laatste ? ' is-laatste' : ''}"><b>${plaatsNr[id]}</b>${laatste && metRad ? '<small>Mag aan het rad</small>' : ''}</div>`, () => S.anker('boven', id), 'rang', { dy: 10 });
+      labels.maak(`<div class="rang${eerste ? ' is-eerste' : ''}${laatste ? ' is-laatste' : ''}"><b>${plaatsNr[id]}</b>${laatste && metRad && id === radId ? '<small>Mag aan het rad</small>' : ''}</div>`, () => S.anker('boven', id), 'rang', { dy: 10 });
       if (eerste) { S.duoStaat(id, 'juich', 0.1); if (c.animeer) { geluid.jackpot(); geluid.juich(3.5, 1.2); S.confettiRegen(id, 380); S.pyro('fontein', [0, 1]); S.publiek(2.6); } }
       else if (laatste) { S.duoStaat(id, 'sip', 0.2); if (c.animeer) geluid.oeh(); }
       else { S.duoStaat(id, 'ja'); if (c.animeer) geluid.klik(); }
@@ -7936,6 +7937,18 @@ SC.stand = {
   },
 };
 
+function radDuo() {
+  if (!N) return { id: null, reden: '' };
+  const f = (id) => teamS(id).fiches, sh = (id) => (DB ? DB.inz.filter((x) => x.t === id && x.sh === true).length : 0);
+  const min = Math.min(...DUOS.map((d) => f(d.id))); let kan = DUOS.filter((d) => f(d.id) === min);
+  if (kan.length === 1) return { id: kan[0].id, reden: '' };
+  const top = Math.max(...kan.map((d) => sh(d.id))), meeste = kan.filter((d) => sh(d.id) === top);
+  if (meeste.length === 1) return { id: meeste[0].id, reden: 'shots' };
+  const lot = +sessie.get('bq_show_rad_lot'), zit = meeste.find((d) => d.id === lot);
+  if (zit) return { id: zit.id, reden: 'lot' };
+  const k = meeste[Math.floor(Math.random() * meeste.length)]; sessie.set('bq_show_rad_lot', String(k.id));
+  return { id: k.id, reden: 'lot' };
+}
 SC.rad = {
   // loop: het duo loopt naar het rad. draai: draaien, de uitslag en meteen het effect (fiches, shotjes, terug naar tafel).
   fasen: ['loop', 'draai'],
@@ -7943,7 +7956,7 @@ SC.rad = {
   geheugen(sc) { try { return JSON.parse(sessie.get(this.sleutel(sc)) || 'null'); } catch (e) { return null; } },
   bewaar(sc, p) { sessie.set(this.sleutel(sc), JSON.stringify(p)); },
   // wie draait: het duo met de minste fiches (bij gelijkstand het laagste nummer)
-  wie(sc) { const mem = this.geheugen(sc); if (mem && DUO(mem.duo)) return mem.duo; const d = DUOS.slice().sort((a, b) => teamS(a.id).fiches - teamS(b.id).fiches || a.id - b.id)[0]; return d ? d.id : null; },
+  wie(sc) { const mem = this.geheugen(sc); if (mem && DUO(mem.duo)) return mem.duo; return radDuo().id; },
   uitslagTekst(p) {
     const s = RAD[p.uitkomst], d = DUO(p.duo) || { naam: 'Dit duo' };
     if (s.plus) return `${d.naam} krijgen ${s.plus} ${s.plus === 1 ? 'fiche' : 'fiches'} van de bank.`;
@@ -7965,7 +7978,7 @@ SC.rad = {
     S.schermen.tekst('Rad van fortuin', `${d.naam} mogen draaien`);
     if (f === 'loop') {
       zetTafel({}); S.iedereenOpPlek();
-      laag(`<div class="onderbalk"><span class="ob-klein">Rad van fortuin</span><h2 class="ob-naam folie">${esc(d.naam)}</h2><p class="ob-tekst">Laagste stand. Zij mogen draaien.</p></div>`);
+      laag(`<div class="onderbalk"><span class="ob-klein">Rad van fortuin</span><h2 class="ob-naam folie">${esc(d.naam)}</h2><p class="ob-tekst">${{ shots: 'Gelijk onderaan, maar zij hadden de meeste shotjes. Zij mogen draaien.', lot: 'Gelijk onderaan en evenveel shotjes. Het lot kiest hen: zij mogen draaien.' }[mem ? '' : radDuo().reden] || 'Laagste stand. Zij mogen draaien.'}</p></div>`);
       if (c.animeer) {
         S.licht('spanning'); S.shot('duo:' + duoId, 1.4); S.publiek(1.4); geluid.juich(2, 0.7);
         later(1500, () => { S.duoStaat(duoId, ''); S.naarRad(duoId); S.shot('radVer', 5.6); geluid.trom(3); });
@@ -8262,6 +8275,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .fx-hart, .fx-alarm, .fx-goud { display: none; }
 #fx.is-spanning .fx-hart, #fx.is-alarm .fx-alarm, #fx.is-jackpot .fx-goud { display: block; }
 #laag.na-pop .vraag-rij, #laag.na-pop > .kaart, #laag.na-pop .uitleg { display: none; }
+.video-dek { position: absolute; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 14px; cursor: pointer; text-align: center; color: #F6E7C1; background: radial-gradient(ellipse at 50% 40%, #1B2A4A, #070B16 75%); box-shadow: inset 0 0 0 4px rgba(233, 185, 73, .7); }
+.video-dek b { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; font: 900 58px/1 var(--tekst); padding-left: 10px; box-sizing: border-box; color: #1B1205; background: radial-gradient(circle at 38% 30%, #FFF6CF, #F0C24C 55%, #9A6A12); box-shadow: 0 0 40px rgba(240, 194, 76, .6); }
+.video-dek span { font: 700 26px/1.2 var(--tekst); max-width: 90%; }
 @media (prefers-reduced-motion: reduce) { #fx *, .tb-kroon, .tb-kroon svg, .tb-wolk, .tb-wolk i, .tafelflits { animation: none !important; } .tafelflits { display: none; } }
 .pauze { position: absolute; left: 110px; top: 110px; width: 1000px; animation: zachtIn .8s both; }
 .pauze h1 { margin: 20px 0 0; font: italic 900 128px/1 var(--show); padding-bottom: 8px; color: #F6E7C1; text-shadow: 0 4px 0 rgba(58, 30, 0, .55), 0 0 40px rgba(233, 185, 73, .3); }
@@ -8745,6 +8761,7 @@ addEventListener('keydown', (e) => {
   else if ((k === '+' || k === '=' || k === '-' || k === '_') && huidig() && huidig().sc.type === 'pauze') { e.preventDefault(); SC.pauze.pas(k === '-' || k === '_' ? -60 : 60); }
 });
 stage.addEventListener('click', (e) => {
+  const dek = e.target.closest('.video-dek'); if (dek) { const vv = dek.parentElement.querySelector('video'); dek.remove(); if (vv) { try { vv.currentTime = 0; } catch (x) { /* nog niet geladen */ } vv.play().catch(() => {}); } return; }
   const v = e.target.closest('video'); if (v) { try { v.currentTime = 0; } catch (x) { /* nog niet geladen */ } v.play().catch(() => {}); return; }
   if (!gestart || e.target.closest('a, button, input, label, form')) return; geluid.ontgrendel(); volgende();
 });
