@@ -1427,13 +1427,66 @@ persoonSVG.nr = 0;
   function houding(m, o, tijd, a) {
     const L = lijfStd(), A = { L: armStd(), R: armStd() };
     const k = m.staat;
-    // rust: ademen, gewicht verplaatsen, rondkijken
-    L.y += 0.0025 * golf(tijd + a, 3.9);
-    L.voor += 0.012 * golf(tijd + a, 3.9);
-    L.x += 0.012 * golf(tijd + a * 1.7, 7.3); L.zij += 0.018 * golf(tijd + a * 1.7, 7.3);
-    L.kopZij += 0.03 * golf(tijd + a * 2.3, 6.1); L.kopDraai += 0.06 * golf(tijd + a * 0.7, 9.7);
+    // rust: ademen (borst en schouders), gewicht van been naar been, rondkijken
+    const adem = golf(tijd + a, 3.6 + (a % 1) * 0.8);
+    L.y += 0.004 * adem; L.voor += 0.016 * adem; L.schouder += 0.045 * (0.5 + 0.5 * adem);
+    const wieg = golf(tijd + a * 1.7, 8.9 + (a % 1) * 3), wieg2 = golf(tijd + a * 0.9, 5.3);
+    L.x += 0.024 * wieg; L.zij += 0.034 * wieg; L.draai += 0.05 * wieg2; L.knie += 0.02 * (0.5 + 0.5 * wieg2);
+    L.kopZij += 0.035 * golf(tijd + a * 2.3, 6.1); L.kopDraai += 0.07 * golf(tijd + a * 0.7, 9.7); L.kop += 0.02 * golf(tijd + a, 4.7);
     L.lach += 0.1 * (0.5 + 0.5 * golf(tijd + a * 3, 11));
-    A.L.t[0] += 0.01 * golf(tijd + a, 7.3); A.R.t[0] += 0.01 * golf(tijd + a + 1, 7.3);
+    A.L.t[0] += 0.014 * golf(tijd + a, 7.3); A.R.t[0] += 0.014 * golf(tijd + a + 1, 7.3);
+    A.L.t[2] += 0.02 * wieg2; A.R.t[2] -= 0.02 * wieg2;
+    // kleine dingen die mensen doen als ze staan te wachten of te overleggen. Een duo deelt de klok, zodat ze elkaar tegelijk aankijken.
+    if (k === '' || k === 'denkt') {
+      const zaad = m.duoZaad ?? a, ik = m.kantIdx ?? 0, lang = k === 'denkt' ? 4.2 : 5.5;
+      const klok = (tijd + zaad * 7.3) / lang, seg = Math.floor(klok), u = klok - seg;
+      const e = klem(Math.min(u, 1 - u) * lang / 0.55, 0, 1);                 // rustig erin en eruit
+      const gok = (n) => { const x = Math.sin(n * 127.1 + zaad * 311.7) * 43758.5453; return x - Math.floor(x); };
+      const r = gok(seg), eigen = gok(seg * 3.1 + ik * 17.7 + a);
+      // waar staat mijn maat, gezien vanuit mijn eigen lijf
+      let hoek = ik ? 0.95 : -0.95;
+      if (m.maat && m.maat.basis && m.yaw != null) { const dx = m.maat.basis.position.x - m.basis.position.x, dz = m.maat.basis.position.z - m.basis.position.z; hoek = klem(hoekVerschil(m.yaw, Math.atan2(dx, dz)), -1.15, 1.15); }
+      const praat = () => 0.05 + 0.09 * Math.abs(Math.sin(tijd * 8.3 + a)) * (0.6 + 0.4 * Math.sin(tijd * 2.1 + a));
+      const naarMaat = (sterk) => { L.kijk *= 1 - 0.92 * e; L.kopDraai += hoek * 0.62 * sterk * e; L.kijkX = hoek * 0.3 * e; L.draai += hoek * 0.16 * sterk * e; };
+      if (k === 'denkt') {
+        if (r < 0.42) {
+          // overleggen: naar elkaar toe draaien, de een praat, de ander knikt
+          const spreker = (seg + ik) % 2 === 0;
+          naarMaat(1); L.zij += (ik ? 1 : -1) * 0.05 * e; L.denk *= 1 - e;
+          if (spreker) { L.kaak += praat() * e; A.R = { t: V(0.02, -0.32, 0.4 + 0.03 * Math.sin(tijd * 5 + a)), p: V(0.6, -1, -0.1), vuist: 0.15, palm: V(-0.4, 0.8, 0.3), buig: 0, ruimte: 'borst' }; }
+          else { L.kop += 0.07 * Math.sin(tijd * 5.2 + a) * e; L.lach += 0.3 * e; }
+          return { L, A };
+        } else if (r < 0.64) {
+          // samen op de telefoon kijken
+          L.kop += 0.34 * e; L.voor += 0.07 * e; L.kijk *= 1 - 0.9 * e; L.kijkY = -0.2 * e; L.kopDraai += hoek * 0.22 * e;
+          if (ik === 0) { A.R = { t: V(-0.1, -0.38, 0.4), p: V(0.5, -1, 0), vuist: 0.5, palm: V(-0.3, 0.9, -0.2), buig: 0.1, ruimte: 'borst' }; A.L = { t: V(-0.14, -0.4, 0.38), p: V(0.5, -1, 0), vuist: 0.35, palm: V(-0.3, 0.9, -0.2), buig: 0.1, ruimte: 'borst' }; }
+          return { L, A };
+        }
+      } else
+      if (r < 0.26) {
+        // even kletsen met je maat
+        const spreker = (seg + ik) % 2 === 0;
+        naarMaat(0.9); L.lach += 0.35 * e;
+        if (spreker) L.kaak += praat() * e; else L.kop += 0.05 * Math.sin(tijd * 4.6 + a) * e;
+      } else if (eigen < 0.2) {
+        // hand in de zij
+        const arm = { t: V(0.2, -0.5, -0.06), p: V(1, -0.1, -0.8), vuist: 0.25, palm: V(-1, 0, 0), buig: 0.2, ruimte: 'borst' };
+        if (e > 0.4) { if (gok(seg + 5) < 0.5) A.R = arm; else A.L = arm; } L.zij += 0.03 * e;
+      } else if (eigen < 0.36) {
+        // handen voor het lijf in elkaar
+        if (e > 0.4) { A.L = { t: V(-0.17, -0.7, 0.2), p: V(0.6, -0.3, -1), vuist: 0.5, palm: V(-1, 0, 0), buig: 0, ruimte: 'borst' }; A.R = { t: V(-0.15, -0.72, 0.22), p: V(0.6, -0.3, -1), vuist: 0.5, palm: V(-1, 0, 0), buig: 0, ruimte: 'borst' }; }
+      } else if (eigen < 0.5) {
+        // naar de andere tafels kijken
+        const kant = gok(seg + 9) < 0.5 ? 1 : -1; L.kijk *= 1 - 0.85 * e; L.kopDraai += kant * 0.55 * e; L.kijkX = kant * 0.25 * e; L.draai += kant * 0.1 * e;
+      } else if (eigen < 0.6) {
+        // even aan de kin, nadenken
+        if (e > 0.4) A.R = { t: 'kin', p: V(0.3, -1, 0.1), vuist: 0.8, palm: V(-0.7, 0.1, -0.7), buig: 0.25, ruimte: 'kop' };
+        L.kopZij += 0.07 * e; L.kijkY = 0.2 * e; L.denk = Math.max(L.denk, 0.7 * e);
+      } else if (eigen < 0.7) {
+        // omhoog naar de schermen kijken
+        L.kop -= 0.16 * e; L.kijk *= 1 - 0.7 * e; L.kijkY = 0.22 * e;
+      }
+    }
     switch (k) {
       case 'zwaai': {
         const w = golf(o + a, 0.5);
@@ -6542,7 +6595,7 @@ const fx = (() => {
   const el = document.createElement('div'); el.id = 'fx'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = '<div class="fx-sfeer"></div><div class="fx-hart"></div><div class="fx-alarm"></div><div class="fx-goud"></div><div class="fx-los" id="fx-los"></div>';
   stage.insertBefore(el, $('#roep'));
-  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 21-12 11:22</div>');
+  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 21-12 11:30</div>');
   const los = el.lastChild; let klokjes = [], drukKlok = 0, jackpotTot = 0, sfeerNu = null;
   const straks = (ms, fn) => { const id = setTimeout(fn, ms); klokjes.push(id); return id; };
   const blok = (html, ms) => { const d = document.createElement('div'); d.className = 'fx-blok'; d.innerHTML = html; los.appendChild(d); straks(ms, () => d.remove()); return d; };
@@ -6634,6 +6687,7 @@ function kroonToon(zicht, nieuw = false) {
   // de kroon en de wolk hangen aan het telbord van het duo en zijn dus alleen te zien als de stand in beeld is
   DUOS.forEach((d) => { tel(d.id).rang(KROON.leiders.includes(d.id), KROON.blut.includes(d.id), nieuw); tel(d.id).reeks(REEKS[d.id], SHOTS[d.id] || 0); });
   spandoeken();
+  DUOS.forEach((d) => { const p = S.podia && S.podia.get(d.id), pp = p && p.poppen; if (pp && pp.length === 2) { pp[0].maat = pp[1]; pp[1].maat = pp[0]; pp[0].kantIdx = 0; pp[1].kantIdx = 1; pp[0].duoZaad = pp[1].duoZaad = d.id * 1.37; } });
   if (zicht) KROON.blut.forEach((id) => { if (DUO(id)) labels.maak('<div class="wolk-schaduw"></div>', ankerVan('boven', id), 'kroon', { dy: 110 }); });
   if (nieuw && KROON.leiders.length) geluid.glas();
 }
