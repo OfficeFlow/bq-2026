@@ -6535,7 +6535,7 @@ const fx = (() => {
   const el = document.createElement('div'); el.id = 'fx'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = '<div class="fx-sfeer"></div><div class="fx-hart"></div><div class="fx-alarm"></div><div class="fx-goud"></div><div class="fx-los" id="fx-los"></div>';
   stage.insertBefore(el, $('#roep'));
-  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 21-12 11:05</div>');
+  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 21-12 11:09</div>');
   const los = el.lastChild; let klokjes = [], drukKlok = 0, jackpotTot = 0, sfeerNu = null;
   const straks = (ms, fn) => { const id = setTimeout(fn, ms); klokjes.push(id); return id; };
   const blok = (html, ms) => { const d = document.createElement('div'); d.className = 'fx-blok'; d.innerHTML = html; los.appendChild(d); straks(ms, () => d.remove()); return d; };
@@ -6554,12 +6554,13 @@ const fx = (() => {
       blok(h, 4800).classList.add('fx-ronde');
     },
     // spanning voor het antwoord: het beeld wordt donker, een hartslag die versnelt en spots die over het beeld zwaaien
-    spanning(ms) {
+    spanning(ms, licht) {
       if (ms < 600) return;
       const slagen = []; let t = 0, stap = Math.min(640, ms / 3.4);
       while (t < ms - 150) { slagen.push(t); t += stap; stap = Math.max(250, stap * 0.84); }
       slagen.forEach((x) => geluid.hart(x / 1000, 1));
       if (rustig()) return;
+      if (licht) return;
       el.classList.add('is-spanning'); straks(ms, () => el.classList.remove('is-spanning'));
       const hart = el.querySelector('.fx-hart');
       slagen.forEach((x) => straks(x, () => hart.animate([{ opacity: 1 }, { opacity: 0.55 }], { duration: 240, easing: 'ease-out' })));
@@ -7738,6 +7739,17 @@ SC.vraag = {
   onthul(sc, q, animeer) {
     const mc = q.soort === 'mc', getal = q.soort === 'getal';
     const goed = DUOS.filter((d) => (inzT(q.id, d.id) || {}).s === 'goed').map((d) => d.id);
+    // de fiches van de duo's op het antwoord dat ze kozen
+    const fiches = (gespreid) => {
+      if (!mc) return;
+      $$('#laag .opties').forEach((o, oi) => {
+        DUOS.forEach((d, k) => {
+          const x = inzT(q.id, d.id), vak = x && x.a ? o.querySelector(`.optie[data-l="${x.a}"] .keuze`) : null; if (!vak) return;
+          const zet = () => { if (!vak.isConnected || vak.querySelector(`[data-duo="${d.id}"]`)) return; vak.insertAdjacentHTML('beforeend', `<span class="fiche" data-duo="${d.id}" style="--c:${d.kleur}"></span>`); if (gespreid && oi === 0) geluid.fiche(); };
+          if (gespreid) later(250 + k * 280, zet); else zet();
+        });
+      });
+    };
     // het antwoord in de studio (kaart, foto, getallenlijn) en in de grote popup
     const antwoord = () => {
       const af = antwoordFoto(q), kader = $('#laag .foto-kader');
@@ -7746,8 +7758,8 @@ SC.vraag = {
         const l = q.letter || String(q.antwoord || '').trim().charAt(0);
         $$('#laag .opties').forEach((o) => {
           if (o.classList.contains('is-onthuld')) return;
+          fiches(false);
           o.classList.add('is-onthuld'); const gg = o.querySelector(`.optie[data-l="${l}"]`); if (gg) gg.classList.add('is-goed');
-          DUOS.forEach((d) => { const x = inzT(q.id, d.id), k = x && x.a ? o.querySelector(`.optie[data-l="${x.a}"] .keuze`) : null; if (k) k.insertAdjacentHTML('beforeend', `<span class="fiche" style="--c:${d.kleur}"></span>`); });
         });
       } else if (getal) lijnZet(q, true, animeer);
       else {
@@ -7760,7 +7772,7 @@ SC.vraag = {
     onderPil('');
     sr(`Het goede antwoord: ${q.antwoord}.`);
     if (!animeer) { antwoord(); plaques(); reageer(q, false); S.focus(goed.length && goed.length < N ? goed : null, { dim: 0.7 }); return; }
-    geluid.trom(SPAN - 100); S.licht('spanning'); S.alleStaat('oeh'); fx.spanning(SPAN);
+    geluid.trom(SPAN - 100); S.licht('spanning'); S.alleStaat('oeh'); fx.spanning(SPAN, mc); fiches(true);
     later(SPAN, () => { antwoord(); geluid.onthul(); geluid.boom(); flits(); S.schud(0.2); S.licht(goed.length ? 'goed' : 'fout'); later(2400, () => S.licht('show')); });
     later(SPAN + 700, () => {
       plaques(); if (goed.length) { geluid.goed(); geluid.juich(2.4, 0.9); S.publiek(2); later(2600, () => S.publiek(0.7)); }
