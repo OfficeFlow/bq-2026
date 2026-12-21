@@ -7847,7 +7847,7 @@ SC.afrekening = {
     kop({ ronde: sc.ronde }); S.focus(null); iedereenThuis(); S.shot('vraag', c.nieuw ? 1.8 : 0.8); plakkatenWeg(); lampen();
     const score = (id) => rondeVragen(sc.ronde).filter((q) => (inzT(q.id, id) || {}).s === 'goed').length;
     const laagste = N ? Math.min(...DUOS.map((d) => score(d.id))) : 0, sukkels = DUOS.filter((d) => score(d.id) === laagste);
-    const een = (l, a, b) => (l.length === 1 ? a : b);
+    const een = (l, a, b) => b;
     const rij = (id) => inzT(g.id, id), gewed = (id) => { const x = rij(id); return !!x && x.i > 0; }, goedVan = (id) => (rij(id) || {}).s === 'goed';
     const nog = rondeVragen(sc.ronde).reduce((n, q) => n + nakijken(q), 0);
     const boetes = sukkel ? sukkels.map((d) => [d.id, boeteVan(sc.ronde, d.id)]).filter(([, b]) => b > 0) : [];
