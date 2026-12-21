@@ -6924,7 +6924,7 @@ const RONDE_INFO = {
   'Ronde 1': { chip: '1', titel: 'De stad', tekst: 'Tien vragen over waar we nu zijn. Opletten bij de tour had zin.', gok: { naam: 'Inzet vooraf', regels: ['Je kent alleen de titel van de ronde.', 'Zet 1 tot 5 fiches in dat jullie minstens 6 van de 10 goed hebben.', 'Gehaald: de bank verdubbelt je inzet. Niet gehaald: inzet kwijt.'] } },
   'Ronde 2': { chip: '2', titel: 'Wie is deze BN’er?', tekst: 'Tien bekende Nederlanders, flink verpixeld. Elke foto wordt in drie stappen scherper.', gok: { naam: 'Hoe eerder, hoe meer', regels: ['Elke foto wordt in 3 stappen scherper.', 'Goed bij stap 1 = 3 fiches, stap 2 = 2 fiches, stap 3 = 1 fiche.', 'Je mag per foto maar één keer gokken. Fout is fout, dus kies je moment.'] } },
   'Ronde 3': { chip: '3', titel: 'Hoe goed ken je de groep?', tekst: 'Vragen over ons. Wie hier slecht scoort, moet zich zorgen maken.', gok: { naam: 'Wed op de sukkels', regels: ['Zet 1 tot 3 fiches in op het duo dat deze ronde het slechtst scoort. Op jezelf mag niet.', 'Goed gegokt: inzet verdubbeld. Mis: inzet kwijt.', 'De sukkel zelf betaalt 3 fiches aan de bank.'] } },
-  'Ronde 4': { chip: '4', titel: 'Wie zoeken we?', tekst: 'Elk raadsel leidt naar iemand uit de groep. Wie wordt hier bedoeld?', gok: { naam: 'De race', regels: ['Weet je het? Stuur je antwoord meteen in.', 'Eerste goede antwoord = 3 fiches, tweede = 2, alle andere goede antwoorden = 1.', 'Fout ingestuurd? Dan lig je eruit voor dit raadsel.'] } },
+  'Ronde 4': { chip: '4', titel: 'Wie zoeken we?', tekst: 'Elk raadsel leidt naar iemand uit de groep. Wie wordt hier bedoeld?', gok: { naam: 'De race', regels: ['Weet je het? Stuur je antwoord meteen in.', 'Eerste goede antwoord = 3 fiches, tweede = 2, alle andere goede antwoorden = 1.', 'Fout ingestuurd? Dan lig je eruit voor dit raadsel.', 'Fout of geen antwoord: een shotje.'] } },
   'Ronde 5': { chip: '5', titel: 'Raad het monument', tekst: 'Monumenten van over de hele wereld. Je ziet maar een klein stukje. Welk is het?', gok: { naam: 'Dubbel of niks', regels: ['Zeker van je antwoord? Kies in de app Dubbel of niks.', 'Dubbel en goed = 2 fiches. Dubbel en fout = 1 fiche kwijt.', 'Zonder dubbel: goed = 1 fiche, fout kost niks.'] } },
   'Ronde 6': { chip: '6', titel: 'Bewijsmateriaal', tekst: 'Negen video’s uit onze eigen camerarol. Echt gebeurd. Niemand is veilig.', gok: { naam: 'Blind inzetten', regels: ['Vóór elke video zet je 1, 2 of 3 fiches in. Je kent alleen de titel.', 'Daarna zie je de video en de vraag. Stuur je antwoord in.', 'Goed = inzet verdubbeld. Fout = inzet kwijt.'] } },
   'Ronde 7': { chip: '7', titel: 'Groepsapp Wrapped', tekst: 'Ruim drie jaar groepsapp, helemaal doorgerekend. Wie kent onze cijfers het best?', gok: { naam: 'Bank!', regels: ['Elk goed antwoord op rij levert 1 fiche meer op: 1, 2, 3, 4…', 'Druk op Bank! vóór de volgende vraag: je stapel is veilig en je begint weer bij 1.', 'Fout antwoord? Dan gaat je hele stapel terug naar de bank.'] } },
@@ -7802,11 +7802,15 @@ SC.vraag = {
       geluid.zoef(); host('quiz_host_waarde', { p_waarde: DB.waarde - 1 }).then(() => ververs()).catch((e) => melding(e.message)); return true;
     }
     if (f === 'onthul' && sc.videoSpeelt) { sc.videoSpeelt = false; sc.videoKlaar = true; this.toon(sc, f, { nieuw: false, animeer: true }); return true; }
-    if (f === 'onthul' && sc.wachtOpBank) { melding('De bank kijkt nog na. De show gaat zelf verder zodra alles is nagekeken.'); return true; }
+    if (f === 'onthul' && sc.wachtOpBank) {
+      // de bank kijkt nog na: één keer drukken waarschuwt, nog een keer gaat toch door
+      if (sc.bankDruk && Date.now() - sc.bankDruk < 4000) { sc.bankDruk = 0; sc.wachtOpBank = false; stopKlokken(); stapToken++; fx.weg(); sc.pop = 'weg'; sc.popWeg = true; sc.layout = ''; this.toon(sc, f, { nieuw: false, animeer: false }); return true; }
+      sc.bankDruk = Date.now(); melding('De bank kijkt nog na. Druk nog een keer om toch door te gaan.'); return true;
+    }
     // het antwoord staat groot in beeld: → gaat meteen door naar de studio en de uitbetaling
     if (f === 'onthul' && sc.pop === 'antwoord') { this.popWeg(sc, q); return true; }
     // de tromgeroffel loopt nog: even wachten, het antwoord komt zo (na 9 seconden mag je toch door)
-    if (f === 'onthul' && sc.pop === 'vraag' && performance.now() - (sc.popSinds || 0) < 9000) return true;
+    if (f === 'onthul' && sc.pop === 'vraag') { stopKlokken(); stapToken++; S.afbreken(); fx.weg(); labels.wis('stap'); $('#roep').classList.remove('is-aan'); sc.pop = 'weg'; sc.popWeg = true; sc.layout = ''; this.toon(sc, f, { nieuw: false, animeer: false }); return true; }
     return false;
   },
   terug(sc, f) {
