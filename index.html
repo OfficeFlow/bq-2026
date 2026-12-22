@@ -394,9 +394,27 @@ async function pollTeam() {
     T = d; if (s !== sig) { sig = s; tekenTeam(); }
   } catch (e) { /* even geen verbinding: volgende poging */ }
 }
+// Een fout antwoord is altijd een shotje. In de race (ronde 4) telt ook geen antwoord. Alleen als de bank de shotjes uitzet niet.
+let shotStand = null;
+const shotsAan = (d) => !(d.shots && d.shots.max === 0);
+function geenAntw(d) {
+  let l; try { l = JSON.parse(ls.get("bq_geenantw") || "null"); } catch (e) { l = null; }
+  if (!l || l.t !== token) l = { t: token, v: [] };
+  const v = d.vraag, m = d.mijn;
+  if (v && v.modus === "race") { const mis = d.fase !== "open" && d.fase !== "wacht" && !(m && m.antwoord), i = l.v.indexOf(v.id); if (mis && i < 0) { l.v.push(v.id); ls.set("bq_geenantw", JSON.stringify(l)); } else if (!mis && i >= 0) { l.v.splice(i, 1); ls.set("bq_geenantw", JSON.stringify(l)); } }
+  return l.v.length;
+}
+function moetShot(d) {
+  const v = d.vraag, m = d.mijn; if (!v || !shotsAan(d) || v.soort === "inzet" || v.soort === "sukkel") return false;
+  return !!(m && (m.status === "fout" || m.shot === "ja")) || (v.modus === "race" && !(m && m.antwoord));
+}
 function tekenTeam() {
   const actief = document.activeElement && document.activeElement.tagName === "INPUT" ? document.activeElement.id : null;
   const d = T, v = d.vraag, m = d.mijn;
+  // de teller loopt pas op als het antwoord op het grote scherm is geweest, anders verklapt hij de uitslag
+  const leeg = geenAntw(d), shotNu = shotsAan(d) && d.shots ? (d.shots.totaal || 0) + leeg : 0;
+  if (shotStand === null || !shotsAan(d) || (d.fase !== "open" && Date.now() >= onthulTot)) shotStand = shotNu;
+  const shotTal = shotStand;
   let h = kop(`<div class="fiches">${d.toon ?? d.fiches} fiches</div>`);
   const mis = missieVan(d);
   if (mis) {
@@ -409,7 +427,7 @@ function tekenTeam() {
   }
   const uit = !d.blut_koop && !!(d.uit || (d.fase !== "open" && (d.toon ?? d.fiches) <= 0));
   if (d.blut_koop) { if (d.fiches <= 0) h += `<div class="kaart midden" style="border-color:var(--rood)"><div class="label">Blut</div><h1>Geen fiches meer</h1><p class="sub">Koop 3 fiches. Prijs: één shotje, nu meteen.</p><button class="breed rood" id="koop">Koop 3 fiches 🥃</button></div>`; }
-  else if (uit) h += `<div class="kaart midden" style="border-color:var(--rood);padding:12px 14px"><div class="label">Blut</div><p class="sub" style="margin:6px 0 0">Geen fiches meer. Neem een adtje: per adtje krijg je 1 fiche van de bank en doe je weer mee. Zonder fiches kun je niet winnen, een fout antwoord blijft 1 shotje.</p></div>`;
+  else if (uit) h += `<div class="kaart midden" style="border-color:var(--rood);padding:12px 14px"><div class="label">Blut</div><p class="sub" style="margin:6px 0 0">Geen fiches meer. Neem een adtje: per adtje krijg je 1 fiche van de bank en doe je weer mee. Zonder fiches kun je niet winnen, een fout antwoord blijft een shotje.</p></div>`;
   // het duel (steelkaart): als jullie meedoen, staat het bovenaan
   const du = d.duel, inDuel = !!du && (du.rol === "van" || du.rol === "naar"), duelNu = inDuel && du.fase === "open";
   if (duelNu) {
@@ -458,7 +476,7 @@ function tekenTeam() {
       } else {
         if (vooraf) h += `<p class="sub">Inzet staat vast: <b>${m.inzet}</b> ${m.inzet === 1 ? "fiche" : "fiches"}.</p>`;
         if (v.modus === "waarde") h += `<p class="sub">${uit ? "" : `Nu goed = <b>${d.waarde}</b> ${d.waarde === 1 ? "fiche" : "fiches"}. `}Eén gok per foto: fout is fout.</p>`;
-        if (v.modus === "race" && !uit) h += `<p class="sub">De race: eerste goede 3 fiches, tweede 2, alle andere goede 1. Eén poging.</p>`;
+        if (v.modus === "race" && !uit) h += `<p class="sub">De race: eerste goede 3 fiches, tweede 2, alle andere goede 1. Eén poging. Fout of geen antwoord is een shotje.</p>`;
         if (v.modus === "pot" && !uit) h += `<p class="sub">De pot: je legt 1 fiche in. Wie het dichtst zit, pakt de pot.</p>`;
         if (v.modus === "bank" && d.bank && !uit) h += `<p class="sub">Je stapel: <b>${d.bank.stapel}</b>. Goed levert nu ${d.bank.reeks + 1} op, fout en je stapel is weg.</p>`;
         if (v.soort === "mc") h += `<div class="opties mc">${v.opties.map(([l, t]) => `<button class="optie mc-${l} ${gekozen === l ? "gekozen" : ""}" data-o="${l}"><b>${l}</b>${esc(t)}</button>`).join("")}</div>`;
@@ -477,8 +495,7 @@ function tekenTeam() {
         h += `<p class="sub">Jullie antwoord: <b>${esc(m.antwoord)}</b></p><div class="groot ${st[0]}">${st[1]}</div>`;
         if (m.status !== "open" && v.modus !== "bank" && !uit && !geheim) h += `<p class="sub midden">${m.delta > 0 ? "+" : ""}${m.delta} ${Math.abs(m.delta) === 1 ? "fiche" : "fiches"}</p>`;
       }
-      if (m && m.shot === "ja" && Date.now() >= onthulTot) h += `<div class="shotje">🥃 1 shotje!</div>`;
-      else if (m && m.shot === "vol" && d.shots) h += `<p class="sub midden">Geen shotje: je max van ${d.shots.max} deze ronde is op.</p>`;
+      if (moetShot(d) && Date.now() >= onthulTot) h += `<div class="shotje">🥃 1 shotje!</div>`;
       if (v.modus === "bank" && d.bank && !uit) {
         h += `<p class="sub midden">Stapel: <b>${d.bank.stapel}</b></p>`;
         if (d.bank.gedaan) h += `<p class="sub midden goed">Gebankt. Je begint weer bij 1.</p>`;
@@ -497,7 +514,7 @@ function tekenTeam() {
       h += `<button class="breed steelknop" id="steel" ${d.steel.kan ? "" : "disabled"}>🃏 Steelkaart: daag een duo uit</button>${!d.steel.kan && d.steel.reden ? `<p class="sub midden"><small>${esc(d.steel.reden)}</small></p>` : ""}`;
     }
   }
-  h += `<p class="midden"><small>${esc(d.team)}${d.shots && d.shots.max > 0 && d.shots.totaal > 0 ? " · 🥃 " + d.shots.totaal + (d.shots.totaal === 1 ? " shotje" : " shotjes") : ""} · verlaat deze pagina niet tijdens een vraag</small></p>`;
+  h += `<p class="midden"><small>${esc(d.team)}${shotTal > 0 ? " · 🥃 " + shotTal + (shotTal === 1 ? " shotje" : " shotjes") : ""} · verlaat deze pagina niet tijdens een vraag</small></p>`;
   app.innerHTML = h;
   const mk = document.getElementById("missieknop"); if (mk) mk.onclick = () => { missieOpen = !missieOpen; ls.set("bq_missie_gezien", "1"); tekenTeam(); };
   const a = document.getElementById("antw"); if (a) a.oninput = () => { tekst = a.value; };
@@ -555,10 +572,12 @@ async function actie(fn, args) { hfout = ""; try { const r = await rpc(fn, Objec
 function tekenBank() {
   const actief = document.activeElement && document.activeElement.tagName === "INPUT" ? document.activeElement.id : null;
   const d = H, v = d.vraag, rondes = [...new Set(V.map((x) => x.ronde))], lijst = V.filter((x) => x.ronde === ronde);
-  const volgende = v ? V.find((x) => x.id === v.id + 1) : V[0], vorige = v ? V.find((x) => x.id === v.id - 1) : null;
+  const orde = rondes.flatMap((r) => V.filter((x) => x.ronde === r)), plek = v ? orde.findIndex((x) => x.id === v.id) : -1;
+  const volgende = orde[plek + 1], vorige = plek > 0 ? orde[plek - 1] : null;
   const bezetN = d.teams.filter((t) => t.bezet).length, goedN = d.inzendingen.filter((i) => i.status === "goed").length;
   const stapKan = !!(v && v.modus === "waarde" && d.fase !== "open" && d.waarde > 1 && bezetN > goedN), wl = (n) => `${n} ${n === 1 ? "fiche" : "fiches"}`;
-  const kijk = !!v && !["sukkel", "inzet"].includes(v.soort), wacht = kijk ? d.inzendingen.filter((i) => i.status === "open" && i.antwoord !== null) : [], nakijken = wacht.length, isPot = !!v && v.modus === "pot", laatste = v && (!volgende || volgende.ronde !== v.ronde), drinkers = d.inzendingen.filter((i) => i.shot === "ja").map((i) => i.team);
+  const kijk = !!v && !["sukkel", "inzet"].includes(v.soort), wacht = kijk ? d.inzendingen.filter((i) => i.status === "open" && i.antwoord !== null) : [], nakijken = wacht.length, isPot = !!v && v.modus === "pot", laatste = v && (!volgende || volgende.ronde !== v.ronde), drinkt = (i) => d.shot_max !== 0 && kijk && (i.shot === "ja" || i.status === "fout"),
+    drinkers = d.inzendingen.filter(drinkt).map((i) => i.team).concat(kijk && v.modus === "race" && d.shot_max !== 0 && d.inzendingen.some((i) => i.antwoord !== null) ? d.teams.filter((t) => t.bezet && !d.inzendingen.some((i) => i.team === t.naam && i.antwoord !== null)).map((t) => t.naam + " (geen antwoord)") : []);
   const faseNaam = { wacht: "Wachten", open: "OPEN", dicht: "Dicht", stand: "Stand op telefoons" }[d.fase];
   let h = kop(`<div class="fiches">${faseNaam}</div>`) + `<div class="kolommen"><div>`;
   if (meer) h += `<div class="kaart"><div class="rij">${rondes.map((r) => `<button class="klein ${r === ronde ? "" : "stil"}" data-r="${esc(r)}">${esc(r.replace("Ronde ", "R"))}</button>`).join("")}</div>
@@ -583,7 +602,7 @@ function tekenBank() {
     if ((v.ronde === "Ronde 1" || v.ronde === "Ronde 3") && (meer || (laatste && d.fase !== "open"))) h += `<div class="rij" style="margin-top:10px"><button class="groen klein" id="rondegok">Einde ronde: reken de rondegok af</button><small>${v.ronde === "Ronde 1" ? "Minstens 6 goed = inzet verdubbeld." : "Wie op het slechtste duo wedde, wint. Het slechtste duo betaalt 3 fiches."}</small></div>`;
     h += `<table style="margin-top:12px"><tr><th>Team</th><th>Antwoord</th><th>Tijd</th><th>Inzet</th><th></th><th></th></tr>
       ${d.inzendingen.length ? d.inzendingen.map((i) => `<tr><td><b>${esc(i.team)}</b></td><td>${i.antwoord === null ? "<small>alleen inzet</small>" : esc(i.antwoord)}</td><td>${i.ms == null ? "" : (i.ms / 1000).toFixed(1) + " s"}</td>
-        <td>${v.modus === "waarde" ? i.waarde : i.inzet || ""}</td><td><span class="tag ${i.status}">${i.status === "inzet" ? "inzet" : i.status}${i.status === "goed" || i.status === "fout" ? " " + (i.delta > 0 ? "+" : "") + i.delta : ""}</span>${i.shot === "ja" ? " 🥃" : ""}</td>
+        <td>${v.modus === "waarde" ? i.waarde : i.inzet || ""}</td><td><span class="tag ${i.status}">${i.status === "inzet" ? "inzet" : i.status}${i.status === "goed" || i.status === "fout" ? " " + (i.delta > 0 ? "+" : "") + i.delta : ""}</span>${drinkt(i) ? " 🥃" : ""}</td>
         <td class="rij">${i.antwoord === null || v.soort === "sukkel" || (v.soort === "mc" && !meer) || wacht.includes(i) ? "" : `<button class="klein groen" data-keur="${i.id}" data-g="1">Goed</button><button class="klein rood" data-keur="${i.id}" data-g="0">Fout</button>`}</td></tr>`).join("") : `<tr><td colspan="6"><small>Nog geen antwoorden.</small></td></tr>`}</table></div>`;
   } else h += `<div class="kaart"><h2>Nog geen vraag open</h2><p class="sub">Wacht tot alle duo's zijn ingelogd. Daarna start je de quiz.</p><div class="rij" style="margin-top:14px"><button class="groot-knop" data-open="${V[0].id}">Start de quiz ▶</button></div></div>`;
   if (hfout) h += `<div class="kaart fouttekst">${esc(hfout)}</div>`;
@@ -595,7 +614,7 @@ function tekenBank() {
     <div class="kaart"><h2>Meldingen</h2>${d.meldingen.length ? d.meldingen.map((m) => `<div class="melding ${m.soort === "weg" && m.fase === "open" ? "weg" : ""}">${esc(m.op)} · <b>${esc(m.team)}</b> ${m.soort === "weg" ? "verliet de pagina" : m.soort === "shot" ? "kocht 3 fiches: shotje! 🥃" : m.soort === "uit" ? "is blut: uit de strijd" : "is terug"}${m.vraag ? " (" + esc(m.vraag) + ", " + esc(m.fase) + ")" : ""}</div>`).join("") : "<small>Nog niets.</small>"}</div>
     <div class="rij" style="margin-bottom:12px"><button class="stil klein" id="meer">${meer ? "Minder opties ▴" : "Meer opties ▾"}</button></div>
     ${!meer ? "" : `<div class="rij" style="margin-bottom:12px"><button class="stil klein" id="autotoggle">Automatisch sluiten: ${autoDicht ? "aan" : "uit"}</button></div>`}
-    ${!meer ? "" : `<div class="kaart"><h2>Shotjes</h2><p class="sub"><small>Fout antwoord = 1 shotje. Maximaal per ronde per duo:</small></p><div class="rij" style="margin-top:8px">${[[0, "Uit"], [1, "1"], [2, "2"], [3, "3"], [99, "∞"]].map(([n, l]) => `<button class="klein ${d.shot_max === n ? "" : "stil"}" data-sm="${n}">${l}</button>`).join("")}</div></div>`}
+    ${!meer ? "" : `<div class="kaart"><h2>Shotjes</h2><p class="sub"><small>Fout antwoord = altijd een shotje. Gaat het te hard? Zet ze hier uit.</small></p><div class="rij" style="margin-top:8px">${[[99, "Aan"], [0, "Uit"]].map(([n, l]) => `<button class="klein ${(d.shot_max === 0) === (n === 0) ? "" : "stil"}" data-sm="${n}">${l}</button>`).join("")}</div></div>`}
     ${!meer ? "" : `<div class="kaart"><h2>Geen fiches meer?</h2><p class="sub"><small>Uit de strijd: kan niet meer winnen, blijft meedrinken. Of bijkopen: 3 fiches voor een shotje.</small></p><div class="rij" style="margin-top:8px"><button class="klein ${d.blut_koop ? "stil" : ""}" data-bk="0">Uit de strijd</button><button class="klein ${d.blut_koop ? "" : "stil"}" data-bk="1">Bijkopen</button></div></div>`}
     ${!meer ? "" : `<div class="kaart"><h2>Alles wissen</h2><p class="sub"><small>Wist alle antwoorden, teams en de stand. Typ RESET en tik op de knop.</small></p><div class="rij" style="margin-top:8px"><input type="text" id="reset" value="${esc(resetTekst)}" style="width:140px;padding:8px;font-size:15px"><button class="klein rood" id="doereset">Wis alles</button></div></div>`}
   </div></div>`;
