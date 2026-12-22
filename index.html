@@ -141,6 +141,7 @@
   .r5-plek { font-weight: 700; font-size: 16px; color: var(--licht); } .r5-plek.gevaar { color: #FF6B7E; }
   .r5 h1 { font-size: 27px; margin: 14px 0 12px; min-height: 64px; display: grid; place-items: center; } .r5 input { text-align: center; font-size: 24px !important; font-weight: 700; padding: 17px !important; }
   .r5-uit { border-radius: 14px; padding: 16px 12px; margin-top: 12px; font-size: 20px; font-weight: 800; background: rgba(255,255,255,.1); } .r5-uit.goed { background: #118A54; color: #fff; } .r5-uit.fout { background: #BF1230; color: #fff; } .r5-uit small { display: block; margin-top: 5px; color: rgba(255,255,255,.85); font-size: 15px; font-weight: 600; }
+  .bk-rij { align-items: center; } .bk-rij div { font-size: 16px; padding: 12px 6px; opacity: .8; color: #fff; } .bk-rij div.ik { opacity: 1; box-shadow: 0 0 0 3px #fff; } .bk-rij em { font-style: italic; font-weight: 900; color: var(--goud); }
   body.r5-gevaar { background-image: radial-gradient(90vmax 70vmax at 50% 110%, rgba(255,20,50,.42), transparent 65%); } body.r5-eruit { background: #7A0A1C; background-image: none; } body.r5-goed { background: #0C5B39; background-image: none; }
   .shotje { margin: 14px 0 4px; padding: 12px 10px; border-radius: 14px; text-align: center; font: 800 30px Georgia, serif; background: var(--goud); color: var(--blauw); }
   .drink { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(233,185,73,.16); border: 1px solid var(--goud); font-size: 17px; }
@@ -371,7 +372,7 @@ const ONTHUL_WACHT = 4500;   // zo lang duurt de spanning op het grote scherm: d
 function telefoonFx(d) {
   const nu = [], m = d.mijn, du = d.duel;
   if (d.vraag && d.fase !== "open" && m && (m.status === "goed" || m.status === "fout")) nu.push(["v" + d.vraag.id + m.status, m.status]);
-  if (du && (du.rol === "van" || du.rol === "naar") && du.fase === "klaar" && du.winnaar) nu.push(["d" + du.id, du.ik_won ? "win" : "fout"]);
+  if (du && (du.rol === "van" || du.rol === "naar") && du.fase === "klaar" && du.winnaar && !(bkEind && bkEind.id === du.id)) nu.push(["d" + du.id, du.ik_won ? "win" : "fout"]);
   if (d.fase === "stand" && d.stand && d.stand.length > 1 && d.stand[0].ik && d.stand[0].fiches > d.stand[1].fiches) nu.push(["s" + (d.vraag ? d.vraag.id : 0), "eerste"]);
   if (fxGezien === null) { fxGezien = new Set(nu.map((x) => x[0])); return; }   // eerste keer laden: niks afspelen
   for (const [sleutel, soort] of nu) {
@@ -418,6 +419,8 @@ function moetShot(d) {
 }
 function tekenTeam() {
   if (r5Actief()) { r5Teken(); return; }
+  if (bkActief()) { bkTeken(); return; }
+  { const du = T.duel; if (du && du.fase === "klaar" && !du.winnaar && bkEind && bkEind.id === du.id) { du.winnaar = bkEind.w; du.ik_won = bkEind.w === T.team; du.bedrag = bkEind.b; } }
   const actief = document.activeElement && document.activeElement.tagName === "INPUT" ? document.activeElement.id : null;
   const d = T, v = d.vraag, m = d.mijn;
   // de teller loopt pas op als het antwoord op het grote scherm is geweest, anders verklapt hij de uitslag
@@ -440,12 +443,7 @@ function tekenTeam() {
   // het duel (steelkaart): als jullie meedoen, staat het bovenaan
   const du = d.duel, inDuel = !!du && (du.rol === "van" || du.rol === "naar"), duelNu = inDuel && du.fase === "open";
   if (duelNu) {
-    h += `<div class="kaart duel"><div class="label">Duel · steelkaart</div><h1>${du.rol === "van" ? "Jullie dagen " + esc(du.naar) + " uit" : esc(du.van) + " dagen jullie uit"}</h1>`;
-    if (du.mijn == null) h += `<p class="sub">Kijk naar het scherm en reken de som uit. Eén poging, geen rekenmachine. Het eerste goede antwoord wint 2 fiches.</p>
-      <input type="number" id="duelantw" inputmode="numeric" placeholder="Jullie antwoord" value="${esc(duelTekst)}" autocomplete="off" style="margin-top:12px"><button class="breed rood" id="duelstuur" ${bezig ? "disabled" : ""}>Verstuur</button>`;
-    else h += `<p class="sub">Jullie antwoord:</p><div class="groot">${esc(du.mijn)}</div><p class="sub midden">Kijk naar het scherm voor de uitslag.</p>`;
-    if (fout) h += `<div class="fouttekst">${esc(fout)}</div>`;
-    h += `</div>`;
+    h += `<div class="kaart midden duel"><div class="label">Duel</div><h1>${du.rol === "van" ? "Jullie tegen " + esc(du.naar) : esc(du.van) + " tegen jullie"}</h1><p class="sub midden">De ring wordt klaargezet. Kijk naar het scherm.</p></div>`;
   } else if (inDuel && du.fase === "klaar") {
     h += du.ik_won ? `<div class="kaart midden duel"><div class="label">Duel</div><div class="groot goed">Gewonnen!</div><p class="sub midden">+${du.bedrag} ${du.bedrag === 1 ? "fiche" : "fiches"}</p></div>`
       : du.winnaar ? `<div class="kaart midden duel"><div class="label">Duel</div><div class="groot fout">Verloren</div><p class="sub midden">−${du.bedrag} ${du.bedrag === 1 ? "fiche" : "fiches"}</p></div>`
@@ -516,7 +514,7 @@ function tekenTeam() {
   if (d.steel && d.steel.kaart && !duelNu) {
     if (steelOpen) {
       const doelen = d.steel.doelen || [];
-      h += `<div class="kaart steel"><div class="label">Steelkaart</div><h1>Wie dagen jullie uit?</h1><p class="sub">Op het scherm komt een lastige som. Het eerste goede antwoord wint. Winnen jullie, dan pakken jullie 2 fiches. Verliezen jullie, dan betalen jullie er 2. De kaart kan maar één keer.</p>
+      h += `<div class="kaart steel"><div class="label">Steelkaart</div><h1>Wie dagen jullie uit?</h1><p class="sub">Jullie gaan de boksring in. Er komt een instinker, het eerste goede antwoord wint. Winnen jullie, dan pakken jullie 2 fiches van hen. Verliezen jullie, dan betalen jullie er 2. De kaart kan maar één keer.</p>
         ${doelen.length ? `<div class="opties">${doelen.map((t) => `<button class="optie ${steelDoel === t.id ? "gekozen" : ""}" data-doel="${t.id}"><b>${t.id}</b>${esc(t.naam)}</button>`).join("")}</div>` : `<p class="sub">Geen enkel duo heeft nu 2 fiches of meer.</p>`}
         <button class="breed rood" id="steelgo" ${bezig || !steelDoel || !d.steel.kan ? "disabled" : ""}>Daag uit</button><button class="breed stil" id="steelweg">Annuleer</button>${!d.steel.kan && d.steel.reden ? `<p class="sub midden"><small>${esc(d.steel.reden)}</small></p>` : ""}${fout ? `<div class="fouttekst">${esc(fout)}</div>` : ""}</div>`;
     } else {
@@ -567,6 +565,7 @@ function maakBus(rol, op) {
 const r5Actief = () => !!R5 && Date.now() - r5Tijd < 7000;
 function r5Bericht(m) {
   if (m.soort === "verbonden") { if (r5Bus) r5Bus.stuur({ soort: "hallo" }); return; }
+  if (m.soort === "boks") { bkBericht(m); return; }
   if (m.soort !== "staat") return;
   if (!m.aan) { if (R5) { R5 = null; r5Klaar(); } return; }
   R5 = m; r5Tijd = Date.now(); r5Rest = m.rest; r5Loopt = m.loopt; if (BANK) { r5Bank(); return; } r5Teken();
@@ -608,6 +607,49 @@ function r5Bank() {
   const o = document.getElementById("r5-om"); if (o) o.onclick = () => { r5Bus.stuur({ soort: "keur", goed: !l.goed }); l.goed = !l.goed; b.dataset.s = ""; r5Bank(); };
 }
 let r5Laatst = null;
+
+/* ================= HET DUEL IN DE BOKSRING =================
+   De show stelt een instinker; de twee duo's in de ring typen hun antwoord. Eerste goede wint. */
+let BK = null, bkTijd = 0, bkStuur = "", bkSig = "", bkGehad = "", bkSom = 0, bkEind = null, bkFlits = "";
+const bkActief = () => !!BK && Date.now() - bkTijd < 6000;
+function bkKlaar() { BK = null; bkSig = ""; document.body.classList.remove("r5-goed", "r5-eruit"); if (!BANK && T) { sig = ""; app.innerHTML = ""; tekenTeam(); } }
+function bkBericht(m) {
+  if (!m.aan) { if (BK) bkKlaar(); return; }
+  BK = m; bkTijd = Date.now(); if (m.winnaar) bkEind = { id: m.id, w: m.winnaar, b: m.bedrag };
+  if (BANK || !T) return;
+  // de winnaar rekent het duel af bij de database (de speler merkt hier niks van)
+  if (m.som && m.winnaar === T.team && bkSom !== m.id) { bkSom = m.id; rpc("quiz_duel_antwoord", { p_token: token, p_antwoord: m.som }).catch(() => { bkSom = 0; }); }
+  bkTeken();
+}
+function bkVerstuur() {
+  const i = document.getElementById("bk-in"); if (!i || !BK || BK.fase !== "vraag" || !T || bkStuur === BK.sid + BK.nr) return; const t = i.value.trim(); if (!t) { i.focus(); return; }
+  if (r5Bus.stuur({ soort: "antw", wat: "boks", van: T.team, nr: BK.nr, tekst: t })) { bkStuur = BK.sid + BK.nr; bkSig = ""; bkTeken(); if (navigator.vibrate) navigator.vibrate(40); } else document.getElementById("bk-uit").innerHTML = '<div class="r5-uit fout">Even geen verbinding. Probeer het nog een keer.</div>';
+}
+function bkTeken() {
+  if (!T || !bkActief()) return; const m = BK, ik = m.a.n === T.team ? m.a : m.b.n === T.team ? m.b : null, ander = ik === m.a ? m.b : m.a, $ = (i) => document.getElementById(i);
+  if (!$("bk")) {
+    app.innerHTML = kop(`<div class="fiches" id="bk-fiches"></div>`) + `<div class="kaart r5" id="bk"><div class="r5-top"><div class="label">Duel · in de ring</div><div class="r5-klok" id="bk-klok"></div></div><div class="r5-rij bk-rij"><div id="bk-a"></div><em>VS</em><div id="bk-b"></div></div><h1 id="bk-vraag"></h1><form id="bk-form"><input type="text" id="bk-in" placeholder="Jullie antwoord" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="send" maxlength="40"><button class="breed rood" id="bk-knop" type="submit">Sla toe</button></form><div id="bk-uit"></div></div>`;
+    $("bk-form").onsubmit = (e) => { e.preventDefault(); bkVerstuur(); }; $("bk-knop").onmousedown = (e) => e.preventDefault(); bkSig = "";
+  }
+  $("bk-fiches").textContent = (T.fiches ?? 0) + " fiches"; const k = $("bk-klok"); k.textContent = m.fase === "vraag" ? "0:" + String(m.rest).padStart(2, "0") : ""; k.classList.toggle("kort", m.fase === "vraag" && m.rest <= 5);
+  const s = [m.fase, m.nr, m.winnaar, m.antw.map((x) => x.n + x.g).join(), bkStuur, m.bedrag].join("|"); if (s === bkSig) return; bkSig = s;
+  for (const [i, d] of [["bk-a", m.a], ["bk-b", m.b]]) { $(i).style.setProperty("--c", d.k); $(i).textContent = d.n; $(i).className = d === ik ? "ik" : ""; }
+  const mijn = ik && m.antw.find((x) => x.n === ik.n), hun = ik && m.antw.find((x) => x.n === ander.n), open = m.fase === "vraag", inv = $("bk-in");
+  if (open && bkGehad !== m.sid + m.nr) { bkGehad = m.sid + m.nr; inv.value = ""; if (ik) { try { inv.focus(); } catch (e) { /* eerst zelf tikken */ } } }
+  $("bk-vraag").textContent = m.winnaar && m.fase === "klaar" ? (ik ? (m.winnaar === ik.n ? "Knock-out! Gewonnen!" : "Knock-out. Jullie liggen plat.") : "Winnaar: " + m.winnaar) : m.vraag || (m.fase === "klaar" ? "Onbeslist" : ik ? "Handschoenen aan!" : "Kijk naar het scherm");
+  $("bk-form").style.display = ik && open && !mijn ? "" : "none"; $("bk-knop").disabled = !open || bkStuur === m.sid + m.nr;
+  let u = ""; const f = (n) => n + (n === 1 ? " fiche" : " fiches");
+  if (m.winnaar) u = ik ? (m.winnaar === ik.n ? `<div class="r5-uit goed">Raak!<small>Jullie pakken ${f(m.bedrag)} van ${esc(ander.n)}</small></div>` : `<div class="r5-uit fout">Au!<small>${m.fase === "klaar" ? "Jullie betalen " + f(m.bedrag) + ". " : ""}Het was ${esc(m.juist)}</small></div>`) : `<div class="r5-uit">Goed antwoord van ${esc(m.winnaar)}<small>Het was ${esc(m.juist)}</small></div>`;
+  else if (mijn && !mijn.g) u = `<div class="r5-uit fout">Fout!<small>${open && !hun ? esc(ander.n) + " mag nog antwoorden" : m.juist ? "Het was " + esc(m.juist) : ""}</small></div>`;
+  else if (open && bkStuur === m.sid + m.nr) u = `<div class="r5-uit">Verstuurd…</div>`;
+  else if (m.fase === "uit" && m.juist) u = `<div class="r5-uit">Niemand wist het<small>Het was ${esc(m.juist)}</small></div>`;
+  else if (m.fase === "klaar") u = `<div class="r5-uit">Er gaan geen fiches over.</div>`;
+  else if (m.fase === "vs") u = `<div class="r5-uit">Er komt een instinker<small>Eén poging per vraag. Eerste goede antwoord wint ${f(m.bedrag)}.</small></div>`;
+  else if (!ik) u = `<div class="r5-uit">Jullie kijken toe. Niet voorzeggen!</div>`;
+  $("bk-uit").innerHTML = u;
+  if (ik && (m.winnaar || (mijn && !mijn.g)) && bkFlits !== m.sid + m.nr + m.winnaar) { bkFlits = m.sid + m.nr + m.winnaar; const g = m.winnaar === ik.n; schermFlits(g ? "goed" : "fout"); if (navigator.vibrate) navigator.vibrate(g ? [70, 60, 70] : m.winnaar ? [0, 2300, 500] : 300); }
+}
+setInterval(() => { if (BK && !bkActief()) bkKlaar(); }, 500);
 if (!STAND) r5Bus = maakBus(BANK ? "bank" : "telefoon", r5Bericht);
 
 /* ================= BANK ================= */
