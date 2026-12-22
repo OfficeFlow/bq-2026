@@ -1550,6 +1550,13 @@ persoonSVG.nr = 0;
         L.lach = 0; L.schrik = 0.2; L.kaak = 0.14; L.denk = 0.8; L.h = 30; L.hArm = 45; if (!m.links) {   // slaan met de arm aan de kant van de camera
           const r = A.R; A.R = A.L; A.L = r; L.draai = -L.draai; } break;
       }
+      case 'geraakt': {   // klap gehad maar blijft staan: hoofd naar achteren, wankelen en weer herstellen
+        const u = sleutels(klem(o, 0, 1.5), [[0, 0], [0.07, 1], [0.45, 0.8], [1.5, 0.1]]), w = golf(o, 0.62) * u;
+        L.kijk = 0; L.voor = -0.26 * u; L.kop = -0.42 * u; L.kopZij = 0.24 * w; L.kopDraai = 0.35 * u * (m.links ? 1 : -1); L.z = -0.12 * u; L.zij = 0.12 * w; L.knie = 0.18 + 0.22 * u; L.x = 0.06 * w;
+        A.L = { t: V(0.10 + 0.55 * u, 0.12 + 0.18 * w, 0.34 - 0.14 * u), p: V(0.4, -1, -0.3), vuist: 1, palm: V(-1, 0, 0), buig: 0, ruimte: 'borst' };
+        A.R = { t: V(0.10 + 0.48 * u, 0.10 - 0.18 * w, 0.34 - 0.10 * u), p: V(0.4, -1, -0.3), vuist: 1, palm: V(-1, 0, 0), buig: 0, ruimte: 'borst' };
+        L.lach = 0; L.o = 0.6 * u; L.schrik = 0.4 * u; L.kaak = 0.12 * u; L.zuur = 0.6 * u; L.h = 24; L.hArm = 22; break;
+      }
       case 'ko': {
         L.kijk = 0; L.kop = o < 0.5 ? -0.5 : -0.1; L.kopZij = 0.25 * (m.kantIdx ? -1 : 1); L.draai = -0.2; L.knie = 0.06; L.voor = -0.05;
         A.L = { t: V(0.80, 0.05 + 0.02 * golf(o, 1.3), -0.02), p: V(0, -1, -0.4), vuist: 0.6, palm: V(0, 0, 1), buig: 0, ruimte: 'borst' };
@@ -7468,7 +7475,7 @@ const fx = (() => {
   const el = document.createElement('div'); el.id = 'fx'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = '<div class="fx-sfeer"></div><div class="fx-hart"></div><div class="fx-alarm"></div><div class="fx-goud"></div><div class="fx-los" id="fx-los"></div>';
   stage.insertBefore(el, $('#roep'));
-  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 22-12 17:35</div>');
+  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 22-12 18:35</div>');
   const los = el.lastChild; let klokjes = [], drukKlok = 0, jackpotTot = 0, sfeerNu = null;
   const straks = (ms, fn) => { const id = setTimeout(fn, ms); klokjes.push(id); return id; };
   const blok = (html, ms) => { const d = document.createElement('div'); d.className = 'fx-blok'; d.innerHTML = html; los.appendChild(d); straks(ms, () => d.remove()); return d; };
@@ -7537,7 +7544,7 @@ const fx = (() => {
       geluid.stamp(); later(620, () => geluid.stamp()); later(520, () => { geluid.bel(3); flits(); S.schud(0.2); }); later(700, () => geluid.juich(2.6, 1));
       if (rustig()) return 0;
       const kant = (d, k) => `<div class="vs-kant vs-${k}" style="--c:${d.kleur}"><div class="vs-in"><small>${k === 'a' ? 'De uitdager' : 'De uitgedaagde'}</small><b>${esc(d.naam)}</b><span>${esc(spelersVan(d))}</span></div></div>`;
-      blok(`${kant(A, 'a')}${kant(B, 'b')}<div class="vs-midden"><b>VS</b></div><div class="vs-onder">Duel om ${bedrag || 2} fiches</div>`, 3000).classList.add('fx-vs');
+      blok(`${kant(A, 'a')}${kant(B, 'b')}<div class="vs-midden"><b>VS</b></div><div class="vs-onder">Beste van 3 · ${bedrag > 0 ? "inzet " + bedrag + (bedrag === 1 ? " fiche" : " fiches") : "om de eer"}</div>`, 3000).classList.add('fx-vs');
       return 2700;
     },
   };
@@ -8337,7 +8344,7 @@ const HUISREGELS = [
   'Fout antwoord? Altijd een shotje.',
   'Fiches bijkopen? Dat kan: per adtje krijg je 1 fiche.',
   'Ruzie of te lang discussiëren? Dan gaat er een fiche van je stapel.',
-  'Elk duo heeft één steelkaart in de app: daag een ander duo uit voor een bokswedstrijd om 2 fiches.',
+  'Elk duo heeft één steelkaart in de app: daag een ander duo uit voor een bokswedstrijd om 5 fiches.',
 ];
 SC.welkom = {
   fasen: ['welkom', 'huisregels'],
@@ -9658,7 +9665,7 @@ function rijTijdOm() {
     ververs(false).catch(() => {}); if (shotsAan()) S.ober([id], 1, () => geluid.glas()).catch(() => {});
   });
 }
-async function rijBoek(id, n, reden) { if (DB && DB.boek && DB.boek.some((b) => b.t === id && b.r === reden)) return; for (let i = 0; i < 3; i++) { try { await host('quiz_host_boek', { p_team: id, p_delta: n, p_reden: reden }); return; } catch (e) { await new Promise((k) => setTimeout(k, 700)); } } melding(`Let op: ${n} fiches voor ${rijNaam(id)} niet geboekt. Doe het zelf op de bankpagina.`); }
+async function rijBoek(id, n, reden) { const al = () => !!(DB && DB.boek && DB.boek.some((b) => b.t === id && b.r === reden)); if (al()) return; for (let i = 0; i < 3; i++) { try { await host('quiz_host_boek', { p_team: id, p_delta: n, p_reden: reden }); return; } catch (e) { await new Promise((k) => setTimeout(k, 700)); await ververs(false).catch(() => {}); if (al()) return; } } melding(`Let op: ${n} fiches voor ${rijNaam(id)} niet geboekt. Doe het zelf op de bankpagina.`); }
 /* de startsom: wie hem als eerste goed heeft krijgt desk 1, de tweede desk 2. Wie hem fout of niet heeft, krijgt samen met de rest een nieuwe som. */
 function rijSomKaart(titel, extra = '') {
   const chip = (id, i) => `<span class="rij-stip" style="--c:${DUO(id).kleur}"><b>${i + 1}</b>${esc(rijNaam(id))}</span>`, w = (id) => `<span class="rij-stip is-open${RJ.mis.includes(id) ? ' is-mis' : ''}" style="--c:${DUO(id).kleur}"><b>${RJ.mis.includes(id) ? '✗' : '?'}</b>${esc(rijNaam(id))}</span>`;
@@ -9741,7 +9748,7 @@ const boksGoed = (t, v) => {
   if (rijGoed(t, [v[0], ...v.slice(1).filter((x) => x[0] !== '~')])) return true;
   return v.slice(1).some((x) => { if (x[0] !== '~') return false; const z = x.slice(1).toLowerCase(); return ['geen', 'niet', 'niets', 'niks', 'nergens'].includes(z) ? w.includes(' ' + z + ' ') : k.includes(z.replace(/ /g, '')); });
 };
-const BX = { aan: false, fase: 'uit', nr: 0, v: null, a: 0, b: 0, antw: {}, rest: 0, klok: 0, ronde: 0, winnaar: 0, id: 0, bedrag: 2, sid: Math.random().toString(36).slice(2, 8) };
+const BX = { punt: {}, kort: '', pw: 0, vn: 1, aan: false, fase: 'uit', nr: 0, v: null, a: 0, b: 0, antw: {}, rest: 0, klok: 0, ronde: 0, winnaar: 0, id: 0, bedrag: 2, sid: Math.random().toString(36).slice(2, 8) };
 let BR = null;
 function boksRing() {
   if (BR) return BR;
@@ -9770,60 +9777,79 @@ function boksRing() {
   return BR;
 }
 const boksPlek = (k, i) => new S.THREE.Vector3((k ? 1 : -1) * (i ? 1.35 : 0.95), 0, BR.ZC + (i ? -0.6 : 0.6)), boksWijd = () => ({ pos: [0, 3.35, 7.7], doel: [0, 2.98, -0.6], fov: 36 });
+const BOKS_INZET = 5, BOKS_PUNTEN = 2, BOKS_MAX = 7;   // inzet is hooguit 5, en nooit meer dan het armste duo heeft; 2 punten wint; na 7 vragen beslist de stand
+const boksFiches = (n) => (n > 0 ? `${n} ${n === 1 ? 'fiche' : 'fiches'}` : 'de eer');
 const boksDuo = (id) => S.podia.get(id).poppen;
+function boksZet() { [BX.a, BX.b].forEach((id, k) => boksDuo(id).forEach((q, i) => { q.stopLopen(false); const p = boksPlek(k, i); q.basis.position.set(p.x, BR.H, p.z); q.richt = k ? -Math.PI / 2 + 0.25 : Math.PI / 2 - 0.25; q.yaw = q.richt; q.links = !k; q.zet('boks'); })); }
 function boksKlaar() {
-  BR.aan = true; BR.g.visible = true; [BX.a, BX.b].forEach((id, k) => boksDuo(id).forEach((q, i) => { q.stopLopen(false); const p = boksPlek(k, i); q.basis.position.set(p.x, BR.H, p.z); q.richt = k ? -Math.PI / 2 + 0.25 : Math.PI / 2 - 0.25; q.yaw = q.richt; q.links = !k; q.zet('boks'); BR.trekAan(q, k); })); S.focus(null); labels.wis('rij');
+  BR.aan = true; BR.g.visible = true; boksZet(); [BX.a, BX.b].forEach((id, k) => boksDuo(id).forEach((q) => BR.trekAan(q, k))); S.focus(null); labels.wis('rij');
   [BX.a, BX.b].forEach((id) => { const a = new S.THREE.Vector3(), b = new S.THREE.Vector3(); labels.maak(`<div class="rij-naam" style="--c:${DUO(id).kleur}"><b>${esc(rijNaam(id))}</b></div>`, () => { const q = boksDuo(id); q[0].kopTop.getWorldPosition(a); q[1].kopTop.getWorldPosition(b); a.add(b).multiplyScalar(0.5); a.y += 0.22; return a; }, 'boks', { dy: -26 }); });
 }
-function boksStaat(aan = true) { if (!RJ.bus) return; const d = (id) => ({ n: rijNaam(id), k: DUO(id) ? DUO(id).kleur : '#E9B949' }); RJ.bus.stuur(aan ? { soort: 'boks', aan: true, sid: BX.sid, id: BX.id, fase: BX.fase, nr: BX.nr, rest: Math.max(0, Math.ceil(BX.rest / 1000)), vraag: BX.v ? BX.v[0] : '', a: d(BX.a), b: d(BX.b), antw: Object.entries(BX.antw).map(([id, x]) => ({ n: rijNaam(+id), t: x.t, g: x.g })), winnaar: BX.winnaar ? rijNaam(BX.winnaar) : '', juist: BX.fase === 'uit' || BX.fase === 'klaar' ? (BX.v ? BX.v[1] : '') : '', bedrag: BX.bedrag, som: BX.som || '' } : { soort: 'boks', aan: false, sid: BX.sid }); }
+function boksStaat(aan = true) { if (!RJ.bus) return; const d = (id) => ({ n: rijNaam(id), k: DUO(id) ? DUO(id).kleur : '#E9B949', p: BX.punt[id] || 0 }); RJ.bus.stuur(aan ? { soort: 'boks', aan: true, sid: BX.sid, id: BX.id, fase: BX.fase, nr: BX.nr, rest: Math.max(0, Math.ceil(BX.rest / 1000)), vraag: BX.v ? BX.v[0] : '', a: d(BX.a), b: d(BX.b), antw: Object.entries(BX.antw).map(([id, x]) => ({ n: rijNaam(+id), t: x.t, g: x.g })), winnaar: BX.winnaar ? rijNaam(BX.winnaar) : '', juist: BX.fase === 'uit' || BX.fase === 'klaar' ? (BX.v ? BX.v[1] : '') : '', bedrag: BX.bedrag, kort: BX.kort, pw: BX.pw ? rijNaam(BX.pw) : '', vn: BX.vn } : { soort: 'boks', aan: false, sid: BX.sid }); }
 function boksKaart(o = {}) {
-  const kant = (id, r) => { const x = BX.antw[id]; return `<span class="boks-kant${r ? ' is-r' : ''}${x ? (x.g ? ' is-goed' : ' is-fout') : ''}" style="--c:${DUO(id).kleur}"><small>${esc(rijNaam(id))}</small><b>${x ? (x.t ? '“' + esc(x.t) + '”' : x.g ? 'Goed!' : 'Fout') : BX.fase === 'vraag' ? 'denkt na…' : ''}</b></span>`; };
-  laag(`<div class="rij-boven"><div class="rij-kaart porselein ${o.soort || ''}">${HOEKEN}<div class="rij-kop"><span class="rij-chip">Duel om ${BX.bedrag} fiches</span><span class="rij-chip is-licht">Instinker</span></div><h2 class="rij-vraag${String(o.titel || BX.v[0]).length > 46 ? ' is-lang' : ''}">${esc(o.titel || BX.v[0])}</h2><div class="rij-onder">${o.onder || ''}<i class="rij-denk" ${BX.fase === 'vraag' ? '' : 'style="visibility:hidden"'}><i id="boks-denk"></i></i><div class="boks-kanten">${kant(BX.a)}<em>VS</em>${kant(BX.b, 1)}</div></div></div></div>`);
+  const kant = (id, r) => { const x = BX.antw[id]; return `<span class="boks-kant${r ? ' is-r' : ''}${x ? (x.g ? ' is-goed' : ' is-fout') : ''}" style="--c:${DUO(id).kleur}"><small>${esc(rijNaam(id))}</small><i class="boks-pips">${Array.from({ length: BOKS_PUNTEN }, (_, j) => `<u${j < BX.punt[id] ? ' class="aan"' : ''}></u>`).join('')}</i><b>${x ? (x.t ? '“' + esc(x.t) + '”' : x.g ? 'Goed!' : 'Fout') : BX.fase === 'vraag' ? 'denkt na…' : ''}</b></span>`; };
+  laag(`<div class="rij-boven"><div class="rij-kaart porselein ${o.soort || ''}">${HOEKEN}<div class="rij-kop"><span class="rij-chip">Duel om ${boksFiches(BX.bedrag)}</span><span class="rij-chip is-licht">Beste van 3 · vraag ${BX.vn}</span></div><h2 class="rij-vraag${String(o.titel || BX.v[0]).length > 46 ? ' is-lang' : ''}">${esc(o.titel || BX.v[0])}</h2><div class="rij-onder">${o.onder || ''}<i class="rij-denk" ${BX.fase === 'vraag' ? '' : 'style="visibility:hidden"'}><i id="boks-denk"></i></i><div class="boks-kanten">${kant(BX.a)}<em>VS</em>${kant(BX.b, 1)}</div></div></div></div>`);
 }
 function boksVraag() {
   let g = []; try { g = JSON.parse(localStorage.getItem('bq_boks_gehad') || '[]'); } catch (e) { g = []; } if (g.length > BOKS_VRAGEN.length - 6) g = []; const vrij = BOKS_VRAGEN.map((_, i) => i).filter((i) => !g.includes(i)), i = vrij[Math.floor(Math.random() * vrij.length)]; g.push(i); try { localStorage.setItem('bq_boks_gehad', JSON.stringify(g)); } catch (e) { /* zonder geheugen */ }
-  BX.v = BOKS_VRAGEN[i]; BX.nr++; BX.ronde++; BX.antw = {}; BX.fase = 'vraag'; BX.rest = 30000; BX.klok = Date.now(); geluid.bel(1); labels.wis('boks'); S.licht('show'); S.publiek(1); S.shot(boksWijd(), 1.2); boksKaart(); boksStaat(); sr(BX.v[0]); const mijn = BX.nr;
+  BX.v = BOKS_VRAGEN[i]; BX.pw = 0; BX.vn = BX.punt[BX.a] + BX.punt[BX.b] + 1; BX.nr++; BX.ronde++; BX.antw = {}; BX.fase = 'vraag'; BX.rest = 30000; BX.klok = Date.now(); geluid.bel(1); labels.wis('boks'); S.licht('show'); S.publiek(1); S.shot(boksWijd(), 1.2); boksKaart(); boksStaat(); sr(BX.v[0]); const mijn = BX.nr;
   const tik = () => { if (!BX.aan || BX.fase !== 'vraag' || BX.nr !== mijn) return; const nu = Date.now(), oud = Math.ceil(BX.rest / 1000); BX.rest -= Math.min(400, nu - BX.klok); BX.klok = nu; const s = Math.ceil(BX.rest / 1000); if (s !== oud) { if (s <= 5 && s > 0) geluid.piep(); boksStaat(); } const d = $('#boks-denk'); if (d) d.style.width = Math.max(0, BX.rest / 300) + '%'; if (BX.rest <= 0) { boksNiemand(); return; } later(120, tik); }; tik();
 }
 function boksAntwoord(id, tekst) {
   if (BX.fase !== 'vraag' || (id !== BX.a && id !== BX.b) || BX.antw[id]) return; const goed = boksGoed(tekst, BX.v); BX.antw[id] = { t: tekst.slice(0, 40), g: goed }; const br = $('#boks-denk') ? $('#boks-denk').style.width : '';
-  if (goed) { boksWint(id); return; } boksKaart(); if ($('#boks-denk')) $('#boks-denk').style.width = br; geluid.fout(); geluid.oeh(); boksDuo(id).forEach((q) => { q.zet('sip'); later(1300, () => q.zet('boks')); }); boksStaat(); if (BX.antw[BX.a] && BX.antw[BX.b]) { BX.fase = 'uit'; later(900, boksNiemand); }
+  if (goed) { boksPunt(id); return; } boksKaart(); if ($('#boks-denk')) $('#boks-denk').style.width = br; geluid.fout(); geluid.oeh(); boksDuo(id).forEach((q) => { q.zet('sip'); later(1300, () => q.zet('boks')); }); boksStaat(); if (BX.antw[BX.a] && BX.antw[BX.b]) { BX.fase = 'uit'; later(900, boksNiemand); }
 }
 function boksNiemand() {
-  BX.fase = 'uit'; geluid.dicht(); boksKaart({ onder: `<span class="rij-juist">Het was <b>${esc(BX.v[1])}</b></span>` }); boksStaat(); if (BX.ronde >= 4) { later(3400, boksGelijk); return; } later(3600, () => { boksKaart({ titel: 'Nog een instinker!' }); geluid.bel(2); }); later(5000, boksVraag);
+  BX.fase = 'uit'; geluid.dicht(); boksKaart({ onder: `<span class="rij-juist">Het was <b>${esc(BX.v[1])}</b></span>` }); boksStaat(); if (BX.ronde >= BOKS_MAX) { const d = BX.punt[BX.a] - BX.punt[BX.b]; later(3400, () => (d ? boksWint(d > 0 ? BX.a : BX.b, true) : boksGelijk())); return; } later(3600, () => { boksKaart({ titel: 'Nog een instinker!' }); geluid.bel(2); }); later(5000, boksVraag);
 }
 function boksGelijk() { stopKlokken(); later(1000, boksLeef); S.licht('show'); labels.wis('boks'); BX.v = null; BX.antw = {}; BX.fase = 'klaar'; geluid.bel(3); geluid.boe(); laag(`<div class="onderbalk"><span class="ob-klein">Het duel</span><h2 class="ob-naam folie">Onbeslist. Er gaan geen fiches over</h2></div>`); boksStaat(); host('quiz_host_duel_sluit', { p_id: BX.id }).then(() => ververs(false)).catch(() => {}); }
 function boksLeef() { boksStaat(); later(1000, boksLeef); }
-function boksWint(id) {
-  stopKlokken(); later(1000, boksLeef); BX.winnaar = id; BX.fase = 'uit'; const ver = id === BX.a ? BX.b : BX.a, wd = boksDuo(id), vd = boksDuo(ver), dir = id === BX.a ? 1 : -1; geluid.goed(); geluid.applaus(1.6, 0.8); S.publiek(2.2); boksKaart({ soort: 'is-goed', onder: `<span class="rij-uit is-goed">Goed! ${esc(rijNaam(id))}</span><span class="rij-juist">Het was <b>${esc(BX.v[1])}</b></span>` }); boksStaat(); boksVerreken(id, ver);
-  later(2300, () => { laag(''); labels.wis('boks'); S.licht('show'); S.shot({ pos: [-0.35 * dir, 2.35, 5.1], doel: [0.62 * dir, 2.12, -0.5], fov: 33, bloom: 0.5, scherp: [BR.g, ...wd, ...vd].map((x) => x.basis || x) }, 0); geluid.trom(0.9); });
-  later(3100, () => { wd.forEach((q, i) => { const d = boksPlek(id === BX.a ? 1 : 0, i); d.x -= dir * 0.72; q.lopen([d], 4.2).then(() => { q.zet('stoot'); }); }); });
-  later(3700, () => { wd.forEach((q) => { if (q.staat !== 'stoot') { q.stopLopen(true); q.zet('stoot', q.tijd - 0.2); } }); window.BQ_TEMPO = 0.2; flits(); geluid.boom(); geluid.glas(); S.schud(0.6); $('#stage').insertAdjacentHTML('beforeend', `<div class="boks-pow" id="boks-pow">${['BAM!', 'POW!', 'KNAL!'][BX.nr % 3]}</div>`); vd.forEach((q, i) => { q.zet('ko'); const T = S.THREE, w = new T.Vector3(dir, 0, i ? -0.18 : 0.18).normalize(), as = new T.Vector3(0, 1, 0).cross(w).normalize(); q.richt = q.yaw; const vlek = new T.Mesh(new T.PlaneGeometry(1, 1), q.schaduw.material); vlek.rotation.x = -Math.PI / 2; vlek.layers.set(1); vlek.renderOrder = 1; S.scene.add(vlek); BR.ko.push({ q, i, t: i * -0.05, van: q.basis.position.clone(), weg: w, as, vlek }); }); });
-  later(4750, () => { window.BQ_TEMPO = 1; }); later(5000, () => { const p = $('#boks-pow'); if (p) p.remove(); geluid.juich(4, 1.2); });
-  later(5900, () => { S.licht('feest'); geluid.bel(3); S.publiek(2.8); wd.forEach((q) => q.zet('juich')); S.shot({ pos: [1.2 * dir, 4.9, 4.6], doel: [0.75 * dir, 1.05, -0.55], fov: 38, bloom: 0.5 }, 0); laag(`<div class="rij-tel is-laag"><b class="folie boks-ko">Knock-out!</b></div>`); S.confettiKanon(260); });
-  later(8600, () => { BX.fase = 'klaar'; zetTafel({}); S.shot({ pos: [-3.4 * dir, 2.9, 6.6], doel: [0.35 * dir, 1.75, -0.6], fov: 34 }, 1.6); laag(`<div class="onderbalk"><span class="ob-klein">Winnaar van het duel · ${id === BX.a ? 'steelt' : 'pakt'} ${BX.bedrag} fiches</span><h2 class="ob-naam folie">${esc(rijNaam(id))}</h2></div>`); geluid.fiche(); boksStaat(); later(2500, () => S.licht('show')); });
+// een punt: de winnaars van deze vraag delen een klap uit. Bij het tweede punt is het knock-out
+function boksPunt(id) {
+  BX.punt[id]++; BX.pw = id; if (BX.punt[id] >= BOKS_PUNTEN) { boksWint(id); return; }
+  stopKlokken(); later(1000, boksLeef); BX.fase = 'uit'; geluid.goed(); geluid.applaus(1.4, 0.7); S.publiek(1.9); boksKaart({ soort: 'is-goed', onder: `<span class="rij-uit is-goed">Punt voor ${esc(rijNaam(id))}</span><span class="rij-juist">Het was <b>${esc(BX.v[1])}</b></span>` }); boksStaat(); boksKlap(id, false);
 }
-// Afrekenen: het duel staat open in de database met een verborgen som. De telefoon van de winnaar stuurt de uitkomst in, dan boekt de database
-// het duel zoals altijd (fiches, geschiedenis, de Duelkoning). Lukt dat niet binnen een paar seconden, dan sluit de show het duel en boekt zelf.
-function boksUitkomst(d) { if (!d) return null; if (d.uitkomst != null) return Number(d.uitkomst); const t = String(d.som || '').replace(/=.*$/, '').replace(/[×x]/g, '*').replace(/[−–]/g, '-').replace(/[:÷]/g, '/').replace(/\s+/g, ''); if (!/^[\d()+\-*/]+$/.test(t)) return null; try { const u = Function('return (' + t + ')')(); return Number.isInteger(u) ? u : null; } catch (e) { return null; } }
+function boksWint(id, punten = false) {
+  stopKlokken(); later(1000, boksLeef); BX.winnaar = id; BX.pw = id; BX.fase = 'uit'; geluid.goed(); geluid.applaus(1.6, 0.8); S.publiek(2.2);
+  boksKaart({ soort: 'is-goed', titel: punten ? `${rijNaam(id)} wint op punten` : '', onder: punten ? '' : `<span class="rij-uit is-goed">Goed! ${esc(rijNaam(id))}</span><span class="rij-juist">Het was <b>${esc(BX.v[1])}</b></span>` }); boksStaat(); boksVerreken(id, id === BX.a ? BX.b : BX.a); boksKlap(id, true);
+}
+function boksKlap(id, ko) {
+  const T = S.THREE, ver = id === BX.a ? BX.b : BX.a, wd = boksDuo(id), vd = boksDuo(ver), dir = id === BX.a ? 1 : -1, t0 = ko ? 2300 : 2000, slag = t0 + (ko ? 1400 : 1000), powWeg = () => { const p = $('#boks-pow'); if (p) p.remove(); };
+  later(t0, () => { laag(''); labels.wis('boks'); S.licht('show'); S.shot({ pos: [-0.35 * dir, 2.35, 5.1], doel: [0.62 * dir, 2.12, -0.5], fov: 33, bloom: 0.5, scherp: [BR.g, ...wd, ...vd].map((x) => x.basis || x) }, 0); geluid.trom(ko ? 0.9 : 0.5); });
+  later(slag - 600, () => { wd.forEach((q, i) => { const d = boksPlek(id === BX.a ? 1 : 0, i); d.x -= dir * 0.72; q.lopen([d], 4.2).then(() => { q.zet('stoot'); }); }); });
+  later(slag, () => {
+    wd.forEach((q) => { if (q.staat !== 'stoot') { q.stopLopen(true); q.zet('stoot', q.tijd - 0.2); } }); window.BQ_TEMPO = ko ? 0.2 : 0.35; flits(); geluid.boom(); if (ko) geluid.glas(); else geluid.oeh(); S.schud(ko ? 0.6 : 0.35); powWeg();
+    $('#stage').insertAdjacentHTML('beforeend', `<div class="boks-pow${ko ? '' : ' is-klein'}" id="boks-pow">${(ko ? ['BAM!', 'POW!', 'KNAL!'] : ['RAAK!', 'BONK!', 'PATS!'])[BX.nr % 3]}</div>`);
+    vd.forEach((q, i) => {
+      if (!ko) { q.zet('geraakt'); return; } q.zet('ko'); const w = new T.Vector3(dir, 0, i ? -0.18 : 0.18).normalize(), as = new T.Vector3(0, 1, 0).cross(w).normalize(); q.richt = q.yaw;
+      const vlek = new T.Mesh(new T.PlaneGeometry(1, 1), q.schaduw.material); vlek.rotation.x = -Math.PI / 2; vlek.layers.set(1); vlek.renderOrder = 1; S.scene.add(vlek); BR.ko.push({ q, i, t: i * -0.05, van: q.basis.position.clone(), weg: w, as, vlek });
+    });
+  });
+  if (!ko) {
+    later(slag + 800, () => { window.BQ_TEMPO = 1; }); later(slag + 1700, () => {
+      powWeg(); boksZet(); S.shot(boksWijd(), 0); geluid.bel(2); S.publiek(1.2); const P = (x) => `<span style="--c:${DUO(x).kleur}"><small>${esc(rijNaam(x))}</small><b>${BX.punt[x]}</b></span>`; laag(`<div class="rij-boven"><div class="boks-stand">${P(BX.a)}<em>–</em>${P(BX.b)}</div></div>`);
+    }); later(slag + 3700, boksVraag); return;
+  }
+  later(slag + 1050, () => { window.BQ_TEMPO = 1; }); later(slag + 1300, () => { powWeg(); geluid.juich(4, 1.2); });
+  later(slag + 2200, () => { S.licht('feest'); geluid.bel(3); S.publiek(2.8); wd.forEach((q) => q.zet('juich')); S.shot({ pos: [1.2 * dir, 4.9, 4.6], doel: [0.75 * dir, 1.05, -0.55], fov: 38, bloom: 0.5 }, 0); laag(`<div class="rij-tel is-laag"><b class="folie boks-ko">Knock-out!</b></div>`); S.confettiKanon(260); });
+  later(slag + 4900, () => { BX.fase = 'klaar'; zetTafel({}); S.shot({ pos: [-3.4 * dir, 2.9, 6.6], doel: [0.35 * dir, 1.75, -0.6], fov: 34 }, 1.6); laag(`<div class="onderbalk"><span class="ob-klein">Winnaar van het duel · ${BX.punt[id]}–${BX.punt[ver]} · ${BX.bedrag > 0 ? (id === BX.a ? 'steelt ' : 'pakt ') + boksFiches(BX.bedrag) : 'er was niks te halen'}</span><h2 class="ob-naam folie">${esc(rijNaam(id))}</h2></div>`); geluid.fiche(); boksStaat(); later(2500, () => S.licht('show')); });
+}
+// Afrekenen: de show sluit het duel in de database en boekt de inzet zelf (de database kent alleen duels om 2 fiches)
 async function boksVerreken(id, ver) {
-  const nr = BX.id, wacht = (ms) => new Promise((k) => setTimeout(k, ms)), af = () => { const d = duelVan(nr); return d && d.fase === 'klaar' && d.winnaar === id ? d : null; }, reden = `Duel ${nr} gewonnen`;
-  try { const u = boksUitkomst(duelVan(nr)); if (u !== null) { BX.som = String(u); boksStaat(); for (let i = 0; i < 9 && !af(); i++) { await wacht(700); await ververs(false); } } } catch (e) { /* dan zelf boeken */ }
-  BX.som = ''; if (af()) { BX.bedrag = af().bedrag || BX.bedrag; return; }
-  await host('quiz_host_duel_sluit', { p_id: nr }).catch(() => {}); await wacht(400); await ververs(false); if (af() || (DB.boek || []).some((b) => b.r === reden)) return;
-  BX.bedrag = Math.min(BX.bedrag, Math.max(0, teamS(ver).fiches)); if (BX.bedrag > 0) { await rijBoek(id, BX.bedrag, reden); await rijBoek(ver, -BX.bedrag, `Duel ${nr} verloren`); } await ververs(false);
+  const nr = BX.id, n = BX.bedrag; for (let i = 0; i < 3; i++) { try { await host('quiz_host_duel_sluit', { p_id: nr }); break; } catch (e) { await new Promise((k) => setTimeout(k, 700)); } }
+  if (n > 0) { await rijBoek(ver, -n, `Duel ${nr} verloren`); await rijBoek(id, n, `Duel ${nr} gewonnen`); } await ververs(false).catch(() => {});
 }
 function startBoks(d) {
   stopKlokken(); stapToken++; S.afbreken(); labels.wis('stap'); labels.wis('rang'); labels.wis('boks'); if (!RJ.bus) RJ.bus = maakBus('show', (m) => (BX.aan ? boksBericht(m) : rijBericht(m)));
-  clearInterval(duelTik); kroonToon(false); Object.assign(BX, { aan: true, fase: 'vs', id: d.id, a: d.van, b: d.naar, bedrag: d.bedrag || 2, ronde: 0, winnaar: 0, antw: {}, v: null, som: '' }); const A = DUO(d.van), B = DUO(d.naar); boksRing(); BR.uit();
+  clearInterval(duelTik); kroonToon(false); Object.assign(BX, { aan: true, fase: 'vs', id: d.id, a: d.van, b: d.naar, ronde: 0, winnaar: 0, pw: 0, vn: 1, punt: { [d.van]: 0, [d.naar]: 0 }, antw: {}, v: null }); const A = DUO(d.van), B = DUO(d.naar), fA = Math.max(0, teamS(d.van).fiches), fB = Math.max(0, teamS(d.naar).fiches); BX.bedrag = Math.min(BOKS_INZET, fA, fB); BX.kort = BX.bedrag < BOKS_INZET ? (fA <= fB ? A.naam : B.naam) : ''; boksRing(); BR.uit();
   kop(null); iedereenThuis(); plakkatenWeg(); lampen(); zetTafel({}); S.alleStaat(''); S.focus(null); DUOS.forEach((x) => tel(x.id).zicht(false)); laag(''); S.licht('spanning'); S.publiek(1.4); S.schermen.tekst('Duel!', `${A.naam} tegen ${B.naam}`); const vs = fx.versus(A, B, BX.bedrag) || 0; boksStaat(); later(1000, boksLeef);
-  later(Math.max(300, vs * 0.45), () => { boksKlaar(); S.shot({ pos: [-4.6, 2.2, 6.2], doel: [0, 1.9, -0.6], fov: 36 }, 0); }); later(Math.max(400, vs), () => { S.licht('show'); geluid.bel(3); geluid.juich(2.6, 1); S.shot(boksWijd(), 3); roep('In de ring!'); }); later(Math.max(400, vs) + 3300, boksVraag);
-  later(Math.max(400, vs) + 1500, () => { if (!RJ.bus.klaar) melding('De telefoons zijn niet verbonden. Laat ze hardop antwoorden: toets 1 = links wint, 2 = rechts wint.'); });
+  later(Math.max(300, vs * 0.45), () => { boksKlaar(); S.shot({ pos: [-4.6, 2.2, 6.2], doel: [0, 1.9, -0.6], fov: 36 }, 0); }); later(Math.max(400, vs), () => { S.licht('show'); geluid.bel(3); geluid.juich(2.6, 1); S.shot(boksWijd(), 3); roep('In de ring!'); laag(`<div class="onderbalk"><span class="ob-klein">Beste van 3 instinkers${BX.kort ? (BX.bedrag > 0 ? ' · meer heeft ' + esc(BX.kort) + ' niet' : ' · ' + esc(BX.kort) + ' heeft geen fiches meer') : ''}</span><h2 class="ob-naam folie">${BX.bedrag > 0 ? 'Inzet: ' + boksFiches(BX.bedrag) : 'Een duel om de eer'}</h2></div>`); }); later(Math.max(400, vs) + 3300, boksVraag);
+  later(Math.max(400, vs) + 1500, () => { if (!RJ.bus.klaar) melding('De telefoons zijn niet verbonden. Laat ze hardop antwoorden: toets 1 = punt voor links, 2 = punt voor rechts.'); });
 }
 function boksBericht(m) { if (m.soort === 'verbonden' || m.soort === 'hallo') { boksStaat(); return; } if (m.soort === 'antw' && m.wat === 'boks' && m.nr === BX.nr) { const d = DUOS.find((x) => x.naam === m.van); if (d) boksAntwoord(d.id, String(m.tekst || '')); } }
 function stopBoks() { if (!BX.aan) return; stopKlokken(); BX.aan = false; BX.fase = 'uit'; boksStaat(false); boksRing().uit(); labels.wis('boks'); const p = $('#boks-pow'); if (p) p.remove(); laag(''); iedereenThuis(); S.alleStaat(''); if (RJ.bus) { const b = RJ.bus; RJ.bus = null; setTimeout(() => b.stop(), 1200); } }
 // hardop: 1 = het linker duo heeft hem goed, 2 = het rechter duo (ook als de telefoon het fout rekende)
-function boksToets(k) { if (!BX.aan || BX.winnaar || (k !== '1' && k !== '2') || (BX.fase !== 'vraag' && BX.fase !== 'uit') || !BX.v) return false; const id = k === '1' ? BX.a : BX.b; BX.antw[id] = { t: (BX.antw[id] || {}).t || '', g: true }; boksWint(id); return true; }
+function boksToets(k) { if (!BX.aan || BX.winnaar || BX.pw || (k !== '1' && k !== '2') || (BX.fase !== 'vraag' && BX.fase !== 'uit') || !BX.v) return false; const id = k === '1' ? BX.a : BX.b; BX.antw[id] = { t: (BX.antw[id] || {}).t || '', g: true }; boksPunt(id); return true; }
 
 let SCRIPT = [], STAPPEN = [], pos = -1, bezig = false, pollBelofte = null;
 const fasenVan = (sc) => { const f = SC[sc.type].fasen; return typeof f === 'function' ? f(sc) : f; };
@@ -10057,6 +10083,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .boks-kanten { flex-basis: 100%; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; } .boks-kanten em { font: italic 900 46px/1 var(--show); color: #A3182C; }
 .boks-kant { display: flex; align-items: center; gap: 18px; padding: 11px 20px 12px 12px; border-radius: 16px; background: #16101C; box-shadow: inset 0 0 0 4px var(--c); text-align: left; min-height: 72px; } .boks-kant.is-r { flex-direction: row-reverse; text-align: right; padding: 11px 12px 12px 20px; }
 .boks-kant small { font: 700 27px/1.1 var(--tekst); color: #fff; background: var(--c); padding: 9px 15px 10px; border-radius: 10px; white-space: nowrap; } .boks-kant b { flex: 1; font: 700 32px/1.1 var(--tekst); color: #fff; } .boks-kant.is-fout { background: #7A0E22; } .boks-kant.is-fout b { text-decoration: line-through; } .boks-kant.is-goed { background: #0E6A42; }
+.boks-pips { display: flex; gap: 8px; flex: none; } .boks-pips u { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .55); } .boks-pips u.aan { background: #FFCF4D; box-shadow: 0 0 14px rgba(255, 200, 60, .9); }
+.boks-stand { display: flex; align-items: center; gap: 46px; padding: 30px 60px 34px; border-radius: 30px; background: rgba(14, 8, 18, .88); box-shadow: 0 0 0 5px #E9B949, 0 26px 70px rgba(0, 0, 0, .6); animation: rijPlof .3s cubic-bezier(.2, 1.6, .4, 1); } .boks-stand span { display: grid; justify-items: center; gap: 12px; min-width: 330px; } .boks-stand small { font: 800 34px/1 var(--tekst); color: #fff; background: var(--c); padding: 11px 20px 13px; border-radius: 12px; white-space: nowrap; } .boks-stand b { font: 900 190px/.95 var(--tekst); color: #FFE6A6; } .boks-stand em { font: 900 120px/1 var(--tekst); color: rgba(255, 255, 255, .5); }
+.boks-pow.is-klein { font-size: 190px; top: 40px; }
 .boks-pow { position: absolute; left: 0; right: 0; top: 10px; text-align: center; z-index: 5; pointer-events: none; font: italic 900 250px/1 var(--show); color: #FFE08A; -webkit-text-stroke: 10px #A3182C; paint-order: stroke fill; text-shadow: 0 16px 0 #5A0A16, 0 0 90px rgba(255, 170, 40, .8); animation: boksPow .5s cubic-bezier(.1, 1.7, .3, 1) both; } @keyframes boksPow { from { transform: scale(.15) rotate(-16deg); opacity: 0; } to { transform: rotate(-6deg); opacity: 1; } }
 .rij-tel.is-laag { place-items: end center; padding-bottom: 60px; } .rij-tel b.boks-ko { font-size: 210px; }
 .onderbalk.is-boven { top: 70px; bottom: auto; }

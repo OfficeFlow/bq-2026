@@ -141,7 +141,7 @@
   .r5-plek { font-weight: 700; font-size: 16px; color: var(--licht); } .r5-plek.gevaar { color: #FF6B7E; }
   .r5 h1 { font-size: 27px; margin: 14px 0 12px; min-height: 64px; display: grid; place-items: center; } .r5 input { text-align: center; font-size: 24px !important; font-weight: 700; padding: 17px !important; }
   .r5-uit { border-radius: 14px; padding: 16px 12px; margin-top: 12px; font-size: 20px; font-weight: 800; background: rgba(255,255,255,.1); } .r5-uit.goed { background: #118A54; color: #fff; } .r5-uit.fout { background: #BF1230; color: #fff; } .r5-uit small { display: block; margin-top: 5px; color: rgba(255,255,255,.85); font-size: 15px; font-weight: 600; }
-  .bk-rij { align-items: center; } .bk-rij div { font-size: 16px; padding: 12px 6px; opacity: .8; color: #fff; } .bk-rij div.ik { opacity: 1; box-shadow: 0 0 0 3px #fff; } .bk-rij em { font-style: italic; font-weight: 900; color: var(--goud); }
+  .bk-rij { align-items: center; } .bk-rij div { font-size: 16px; padding: 12px 6px; opacity: .8; color: #fff; } .bk-rij div.ik { opacity: 1; box-shadow: 0 0 0 3px #fff; } .bk-rij div small { font-size: 17px !important; letter-spacing: 4px; margin-top: 3px; color: #FFE08A !important; } .bk-rij em { font-style: italic; font-weight: 900; color: var(--goud); }
   body.r5-gevaar { background-image: radial-gradient(90vmax 70vmax at 50% 110%, rgba(255,20,50,.42), transparent 65%); } body.r5-eruit { background: #7A0A1C; background-image: none; } body.r5-goed { background: #0C5B39; background-image: none; }
   .shotje { margin: 14px 0 4px; padding: 12px 10px; border-radius: 14px; text-align: center; font: 800 30px Georgia, serif; background: var(--goud); color: var(--blauw); }
   .drink { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(233,185,73,.16); border: 1px solid var(--goud); font-size: 17px; }
@@ -420,7 +420,7 @@ function moetShot(d) {
 function tekenTeam() {
   if (r5Actief()) { r5Teken(); return; }
   if (bkActief()) { bkTeken(); return; }
-  { const du = T.duel; if (du && du.fase === "klaar" && !du.winnaar && bkEind && bkEind.id === du.id) { du.winnaar = bkEind.w; du.ik_won = bkEind.w === T.team; du.bedrag = bkEind.b; } }
+  { const du = T.duel; if (du && du.fase === "klaar" && !du.winnaar && bkEind && bkEind.id === du.id && bkEind.w) { du.winnaar = bkEind.w; du.ik_won = bkEind.w === T.team; du.bedrag = bkEind.b; } }
   const actief = document.activeElement && document.activeElement.tagName === "INPUT" ? document.activeElement.id : null;
   const d = T, v = d.vraag, m = d.mijn;
   // de teller loopt pas op als het antwoord op het grote scherm is geweest, anders verklapt hij de uitslag
@@ -447,7 +447,7 @@ function tekenTeam() {
   } else if (inDuel && du.fase === "klaar") {
     h += du.ik_won ? `<div class="kaart midden duel"><div class="label">Duel</div><div class="groot goed">Gewonnen!</div><p class="sub midden">+${du.bedrag} ${du.bedrag === 1 ? "fiche" : "fiches"}</p></div>`
       : du.winnaar ? `<div class="kaart midden duel"><div class="label">Duel</div><div class="groot fout">Verloren</div><p class="sub midden">−${du.bedrag} ${du.bedrag === 1 ? "fiche" : "fiches"}</p></div>`
-      : `<div class="kaart midden duel"><div class="label">Duel</div><h1>Niemand won</h1><p class="sub midden">Er gaan geen fiches over.</p></div>`;
+      : `<div class="kaart midden duel"><div class="label">Duel</div>${bkEind && bkEind.id === du.id ? '<h1>Onbeslist</h1><p class="sub midden">Er gaan geen fiches over.</p>' : '<p class="sub midden">Jullie duel is geweest.</p>'}</div>`;
   } else if (inDuel && du.fase === "wacht") {
     h += `<div class="kaart midden duel"><div class="label">Duel</div><p class="sub" style="margin:6px 0 0">${du.rol === "van" ? "Jullie duel tegen " + esc(du.naar) + " begint" : esc(du.van) + " dagen jullie uit. Het duel begint"} na deze vraag. Hou het scherm in de gaten.</p></div>`;
   } else if (du && du.fase !== "klaar") {
@@ -514,7 +514,7 @@ function tekenTeam() {
   if (d.steel && d.steel.kaart && !duelNu) {
     if (steelOpen) {
       const doelen = d.steel.doelen || [];
-      h += `<div class="kaart steel"><div class="label">Steelkaart</div><h1>Wie dagen jullie uit?</h1><p class="sub">Jullie gaan de boksring in. Er komt een instinker, het eerste goede antwoord wint. Winnen jullie, dan pakken jullie 2 fiches van hen. Verliezen jullie, dan betalen jullie er 2. De kaart kan maar één keer.</p>
+      h += `<div class="kaart steel"><div class="label">Steelkaart</div><h1>Wie dagen jullie uit?</h1><p class="sub">Jullie gaan de boksring in. Beste van 3 instinkers, het eerste goede antwoord krijgt het punt. De winnaar pakt 5 fiches van de verliezer. Heeft een van jullie er minder, dan is dat de inzet. De kaart kan maar één keer.</p>
         ${doelen.length ? `<div class="opties">${doelen.map((t) => `<button class="optie ${steelDoel === t.id ? "gekozen" : ""}" data-doel="${t.id}"><b>${t.id}</b>${esc(t.naam)}</button>`).join("")}</div>` : `<p class="sub">Geen enkel duo heeft nu 2 fiches of meer.</p>`}
         <button class="breed rood" id="steelgo" ${bezig || !steelDoel || !d.steel.kan ? "disabled" : ""}>Daag uit</button><button class="breed stil" id="steelweg">Annuleer</button>${!d.steel.kan && d.steel.reden ? `<p class="sub midden"><small>${esc(d.steel.reden)}</small></p>` : ""}${fout ? `<div class="fouttekst">${esc(fout)}</div>` : ""}</div>`;
     } else {
@@ -610,15 +610,13 @@ let r5Laatst = null;
 
 /* ================= HET DUEL IN DE BOKSRING =================
    De show stelt een instinker; de twee duo's in de ring typen hun antwoord. Eerste goede wint. */
-let BK = null, bkTijd = 0, bkStuur = "", bkSig = "", bkGehad = "", bkSom = 0, bkEind = null, bkFlits = "";
+let BK = null, bkTijd = 0, bkStuur = "", bkSig = "", bkGehad = "", bkFlits = "", bkEind = null; try { bkEind = JSON.parse(ls.get("bq_duel") || "null"); } catch (e) { bkEind = null; }
 const bkActief = () => !!BK && Date.now() - bkTijd < 6000;
 function bkKlaar() { BK = null; bkSig = ""; document.body.classList.remove("r5-goed", "r5-eruit"); if (!BANK && T) { sig = ""; app.innerHTML = ""; tekenTeam(); } }
 function bkBericht(m) {
   if (!m.aan) { if (BK) bkKlaar(); return; }
-  BK = m; bkTijd = Date.now(); if (m.winnaar) bkEind = { id: m.id, w: m.winnaar, b: m.bedrag };
+  BK = m; bkTijd = Date.now(); if ((m.winnaar || m.fase === "klaar") && !(bkEind && bkEind.id === m.id && bkEind.w === m.winnaar && bkEind.b === m.bedrag)) { bkEind = { id: m.id, w: m.winnaar, b: m.bedrag }; ls.set("bq_duel", JSON.stringify(bkEind)); }
   if (BANK || !T) return;
-  // de winnaar rekent het duel af bij de database (de speler merkt hier niks van)
-  if (m.som && m.winnaar === T.team && bkSom !== m.id) { bkSom = m.id; rpc("quiz_duel_antwoord", { p_token: token, p_antwoord: m.som }).catch(() => { bkSom = 0; }); }
   bkTeken();
 }
 function bkVerstuur() {
@@ -632,22 +630,23 @@ function bkTeken() {
     $("bk-form").onsubmit = (e) => { e.preventDefault(); bkVerstuur(); }; $("bk-knop").onmousedown = (e) => e.preventDefault(); bkSig = "";
   }
   $("bk-fiches").textContent = (T.fiches ?? 0) + " fiches"; const k = $("bk-klok"); k.textContent = m.fase === "vraag" ? "0:" + String(m.rest).padStart(2, "0") : ""; k.classList.toggle("kort", m.fase === "vraag" && m.rest <= 5);
-  const s = [m.fase, m.nr, m.winnaar, m.antw.map((x) => x.n + x.g).join(), bkStuur, m.bedrag].join("|"); if (s === bkSig) return; bkSig = s;
-  for (const [i, d] of [["bk-a", m.a], ["bk-b", m.b]]) { $(i).style.setProperty("--c", d.k); $(i).textContent = d.n; $(i).className = d === ik ? "ik" : ""; }
+  const s = [m.fase, m.nr, m.winnaar, m.pw, m.a.p, m.b.p, m.antw.map((x) => x.n + x.g).join(), bkStuur, m.bedrag].join("|"); if (s === bkSig) return; bkSig = s;
+  for (const [i, d] of [["bk-a", m.a], ["bk-b", m.b]]) { $(i).style.setProperty("--c", d.k); $(i).innerHTML = esc(d.n) + "<small>" + (d.p > 0 ? "●" : "○") + (d.p > 1 ? "●" : "○") + "</small>"; $(i).className = d === ik ? "ik" : ""; }
   const mijn = ik && m.antw.find((x) => x.n === ik.n), hun = ik && m.antw.find((x) => x.n === ander.n), open = m.fase === "vraag", inv = $("bk-in");
   if (open && bkGehad !== m.sid + m.nr) { bkGehad = m.sid + m.nr; inv.value = ""; if (ik) { try { inv.focus(); } catch (e) { /* eerst zelf tikken */ } } }
   $("bk-vraag").textContent = m.winnaar && m.fase === "klaar" ? (ik ? (m.winnaar === ik.n ? "Knock-out! Gewonnen!" : "Knock-out. Jullie liggen plat.") : "Winnaar: " + m.winnaar) : m.vraag || (m.fase === "klaar" ? "Onbeslist" : ik ? "Handschoenen aan!" : "Kijk naar het scherm");
   $("bk-form").style.display = ik && open && !mijn ? "" : "none"; $("bk-knop").disabled = !open || bkStuur === m.sid + m.nr;
-  let u = ""; const f = (n) => n + (n === 1 ? " fiche" : " fiches");
-  if (m.winnaar) u = ik ? (m.winnaar === ik.n ? `<div class="r5-uit goed">Raak!<small>Jullie pakken ${f(m.bedrag)} van ${esc(ander.n)}</small></div>` : `<div class="r5-uit fout">Au!<small>${m.fase === "klaar" ? "Jullie betalen " + f(m.bedrag) + ". " : ""}Het was ${esc(m.juist)}</small></div>`) : `<div class="r5-uit">Goed antwoord van ${esc(m.winnaar)}<small>Het was ${esc(m.juist)}</small></div>`;
+  let u = ""; const f = (n) => n + (n === 1 ? " fiche" : " fiches"), hetWas = m.juist ? "Het was " + esc(m.juist) : "";
+  if (m.winnaar) u = ik ? (m.winnaar === ik.n ? `<div class="r5-uit goed">${ik.p}–${ander.p}. Gewonnen!<small>${m.bedrag > 0 ? "Jullie pakken " + f(m.bedrag) + " van " + esc(ander.n) : "Er was niks te halen, maar de eer is binnen"}</small></div>` : `<div class="r5-uit fout">${ik.p}–${ander.p}. Au!<small>${m.fase === "klaar" ? (m.bedrag > 0 ? "Jullie betalen " + f(m.bedrag) : "Er gaan geen fiches over") : hetWas}</small></div>`) : `<div class="r5-uit">${esc(m.winnaar)} wint het duel<small>${hetWas}</small></div>`;
+  else if (m.pw) u = ik ? (m.pw === ik.n ? `<div class="r5-uit goed">Punt voor jullie!<small>${ik.p}–${ander.p}</small></div>` : `<div class="r5-uit fout">Punt voor ${esc(m.pw)}<small>${ik.p}–${ander.p}. ${hetWas}</small></div>`) : `<div class="r5-uit">Punt voor ${esc(m.pw)}<small>${hetWas}</small></div>`;
   else if (mijn && !mijn.g) u = `<div class="r5-uit fout">Fout!<small>${open && !hun ? esc(ander.n) + " mag nog antwoorden" : m.juist ? "Het was " + esc(m.juist) : ""}</small></div>`;
   else if (open && bkStuur === m.sid + m.nr) u = `<div class="r5-uit">Verstuurd…</div>`;
   else if (m.fase === "uit" && m.juist) u = `<div class="r5-uit">Niemand wist het<small>Het was ${esc(m.juist)}</small></div>`;
   else if (m.fase === "klaar") u = `<div class="r5-uit">Er gaan geen fiches over.</div>`;
-  else if (m.fase === "vs") u = `<div class="r5-uit">Er komt een instinker<small>Eén poging per vraag. Eerste goede antwoord wint ${f(m.bedrag)}.</small></div>`;
+  else if (m.fase === "vs") u = `<div class="r5-uit">${m.bedrag > 0 ? "Inzet: " + f(m.bedrag) : "Een duel om de eer"}<small>Beste van 3 instinkers, één poging per vraag.${m.kort ? (m.bedrag > 0 ? " Meer heeft " + esc(m.kort) + " niet." : " " + esc(m.kort) + " heeft geen fiches meer.") : ""}</small></div>`;
   else if (!ik) u = `<div class="r5-uit">Jullie kijken toe. Niet voorzeggen!</div>`;
   $("bk-uit").innerHTML = u;
-  if (ik && (m.winnaar || (mijn && !mijn.g)) && bkFlits !== m.sid + m.nr + m.winnaar) { bkFlits = m.sid + m.nr + m.winnaar; const g = m.winnaar === ik.n; schermFlits(g ? "goed" : "fout"); if (navigator.vibrate) navigator.vibrate(g ? [70, 60, 70] : m.winnaar ? [0, 2300, 500] : 300); }
+  if (ik && (m.pw || (mijn && !mijn.g)) && bkFlits !== m.sid + m.nr + m.pw) { bkFlits = m.sid + m.nr + m.pw; const g = m.pw === ik.n; schermFlits(g ? "goed" : "fout"); if (navigator.vibrate) navigator.vibrate(g ? [70, 60, 70] : m.winnaar ? [0, 3700, 600] : m.pw ? [0, 3000, 250] : 300); }
 }
 setInterval(() => { if (BK && !bkActief()) bkKlaar(); }, 500);
 if (!STAND) r5Bus = maakBus(BANK ? "bank" : "telefoon", r5Bericht);
