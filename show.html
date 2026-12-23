@@ -7495,7 +7495,7 @@ const fx = (() => {
   const el = document.createElement('div'); el.id = 'fx'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = '<div class="fx-sfeer"></div><div class="fx-hart"></div><div class="fx-alarm"></div><div class="fx-goud"></div><div class="fx-los" id="fx-los"></div>';
   stage.insertBefore(el, $('#roep'));
-  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 23-12 10:40</div>');
+  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 23-12 13:07</div>');
   const los = el.lastChild; let klokjes = [], drukKlok = 0, jackpotTot = 0, sfeerNu = null;
   const straks = (ms, fn) => { const id = setTimeout(fn, ms); klokjes.push(id); return id; };
   const blok = (html, ms) => { const d = document.createElement('div'); d.className = 'fx-blok'; d.innerHTML = html; los.appendChild(d); straks(ms, () => d.remove()); return d; };
@@ -8115,7 +8115,8 @@ function serveerShots(q) {
   const wie = DUOS.filter((d) => moetShot(q, d.id)).map((d) => d.id);
   if (!wie.length) return;
   geluid.zoef(); shotMoment(wie.length);
-  let eerste = !rustig(); const goedNu = DUOS.filter((d) => (inzT(q.id, d.id) || {}).s === 'goed'), blij = goedNu.length ? goedNu[q.id % goedNu.length].id : 0;
+  let eerste = !rustig() && q.ronde === 'Finale'; const goedNu = DUOS.filter((d) => (inzT(q.id, d.id) || {}).s === 'goed'), blij = goedNu.length ? goedNu[q.id % goedNu.length].id : 0;
+  if (!rustig() && !eerste && !blij) { later(1300, () => { geluid.oeh(); REGIE.knip(REGIE.publiekShot(), 'zwiep', { dan: () => { CLOSE.innerHTML = ''; stage.classList.add('is-close'); } }); }); later(3400, () => closeTerug('vraag')); }
   S.ober(wie, 1, (id) => {
     if (eerste) { eerste = false; later(150, () => closeUp(id, q.id % 2, 'Fout. Shotje!', { ver: 1.75, zij: 0.34 })); later(2250, () => { if (!blij) { geluid.oeh(); REGIE.publiek('Niemand had hem goed', 'Iedereen drinkt!'); later(1900, () => closeTerug('vraag')); return; } S.duoStaat(blij, 'ja', 0); closeUp(blij, (q.id + 1) % 2, 'Goed!', { stat: `${teamS(blij).fiches} fiches` }); }); if (blij) later(4000, () => { S.duoStaat(blij, '', 0.3); closeTerug('vraag'); }); }
     const P = S.podia.get(id); if (P) { P.poppen[q.id % 2].zet('shot'); P.poppen[(q.id + 1) % 2].zet('oeh'); } later(400, () => geluid.glas());
@@ -8306,7 +8307,7 @@ const REGIE = (() => {
     bars(aan) { stage.classList.toggle('is-bars', !!aan); },
     // De vraag is dicht: gezichten met hun antwoord, in het ritme van een hartslag. Geeft terug hoe lang dat duurt.
     spanning(q) {
-      const wie = DUOS.filter((d) => geantwoord(q, inzT(q.id, d.id))); if (rustig() || wie.length < 2) return 1600;
+      const wie = DUOS.filter((d) => geantwoord(q, inzT(q.id, d.id))); if (rustig() || q.ronde !== 'Finale' || wie.length < 2) return 1600;
       const idx = Math.max(0, rondeVragen(q.ronde).indexOf(q)), n = Math.min(wie.length, q.ronde === 'Finale' ? 5 : [3, 2, 2, 1][idx % 4]), start = 700, ms = q.ronde === 'Finale' ? 1500 : 1250;
       const tekst = (x) => { let t = plaatTekst(q, x); if (q.soort === 'mc' && q.opties) { const o = q.opties.find((y) => y[0] === x.a); if (o) t = `${o[0]}: ${o[1]}`; } t = String(t || ''); return t.length > 34 ? t.slice(0, 32) + '…' : t; };
       later(start - 250, () => this.bars(true)); geluid.riser((start + n * ms) / 1000);
@@ -8315,7 +8316,7 @@ const REGIE = (() => {
     },
     // de bank kijkt nog na: af en toe Mark of een speler in beeld, daartussen gewoon de vraag
     bankLus(sc, q) {
-      if (rustig()) return; let i = 0; const g = geldig();
+      if (rustig() || q.ronde !== 'Finale') return; let i = 0; const g = geldig();
       const stap = g(() => { if (sc.wachtOpBank !== true) return; if (i % 2 === 0) { if (i % 4 === 0) closeUp('mark', 0, 'De bank kijkt na', { naam: 'Mark', ver: 1.6, mix: 'zoom' }); else { const d = DUOS[(q.id + i) % N]; this.gezicht({ id: d.id, k: i % 3 ? 1 : 0, staat: 'denkt', mix: 'zwiep' }); } } else closeTerug('vraag', 0, 'vloei'); i++; later(i % 2 ? 2300 : 4300, stap); });
       later(2600, stap);
     },
@@ -8473,17 +8474,9 @@ function leader() {
       S.duoStaat(d.id, [['ja', 'zwaai'], ['juich', 'ja'], ['zwaai', 'juich']][k % 3][i], 0);
       S.shot(`gezicht:${d.id}:${i}:1.5:${i ? -0.3 : 0.3}`, 0); kaart(d.naam, naamVanSpeler(d.id, i), d.kleur);
     }));
-    op(1700, () => {
-      slag(); S.duoStaat(d.id, ['juich', 'ja', 'juich'][k % 3], 0.15);
-      const P = S.podia.get(d.id), w = P.wereldPos, r = P.voorRichting, z = { x: r.z, z: -r.x }, s = k % 2 ? 1 : -1;
-      const punt = (a, h, zij) => [w.x + r.x * a + z.x * zij, h, w.z + r.z * a + z.z * zij], kijk = [w.x - r.x * 0.3, 1.42, w.z - r.z * 0.3];
-      knip({ pos: punt(4.0, 1.4, s * 1.2), doel: kijk, fov: 27 }, { pos: punt(3.5, 1.6, -s * 0.5), doel: kijk, fov: 27 }, 1700);
-      kaart(d.naam, spelersVan(d) || d.naam, d.kleur);
-    });
   });
-  op(2300, () => { slag(); S.focus(null); DUOS.forEach((x) => S.duoZicht(x.id, false)); S.licht('feest'); S.publiek(2.6); S.confettiKanon(200); knip({ pos: [0, 11, 14], doel: [0, 0.6, -4], fov: 42 }, { pos: [0, 5.6, 17], doel: [0, 2.6, -6], fov: 40 }, 2300); kaart(`${N} duo's`, 'Eén winnaar'); geluid.jackpot(); geluid.juich(3, 1.1); });
   op(300, () => { laag('<div class="leader is-dicht"></div>'); });
-  op(700, () => { S.licht('uit'); S.publiek(0.7); S.shot('tunnel', 0); DUOS.forEach((d) => tel(d.id).zicht(true)); laag('<div class="leader is-open"></div>'); });
+  op(700, () => { S.focus(null); DUOS.forEach((x) => { S.duoZicht(x.id, false); S.duoStaat(x.id, ''); }); S.licht('uit'); S.publiek(0.7); S.shot('tunnel', 0); DUOS.forEach((d) => tel(d.id).zicht(true)); laag('<div class="leader is-open"></div>'); });
   return t;
 }
 const TITEL = `<div class="waas midden"></div><div class="titel3d"><div class="titel-casino folie">Casino</div><h1 class="titel-boedapest folie">Boedapest</h1><p class="titel-sub">De grote pubquiz. Acht rondes, elke ronde een andere gok.</p></div>`;
@@ -8869,7 +8862,7 @@ SC.vraag = {
     later(600, () => inzettenNaarCirkel(q, gok, sc));
     sc.wachtOpBank = n ? 'straks' : false;
     later(REGIE.spanning(q), () => {
-      const m = nakijken(q); closeTerug('vraag', 0, 'zoom');
+      const m = nakijken(q); if (document.querySelector('.is-close')) closeTerug('vraag', 0, 'zoom');
       if (m) { sc.wachtOpBank = true; onderPil(bankTekst(m)); REGIE.bankLus(sc, q); return; }
       sc.wachtOpBank = false; this.onthulEnBetaal(sc, q);
     });
@@ -8965,7 +8958,7 @@ SC.vraag = {
     DUOS.forEach((d) => { if (goedVan(d.id)) { S.duoStaat(d.id, 'dans', 0.15); later(duur + 600, () => S.duoStaat(d.id, '')); } });
     if (DUOS.some((d) => goedVan(d.id))) { geluid.applaus(2, 0.8); S.publiek(1.6); later(2600, () => S.publiek(0.6)); }
     later(900, () => serveerShots(q));
-    if (!rustig()) { const g = DUOS.filter((d) => goedVan(d.id)); if (g.length && !DUOS.some((d) => moetShot(q, d.id))) { const w = g[q.id % g.length].id; later(duur + 700, () => { S.duoStaat(w, 'ja', 0); closeUp(w, q.id % 2, 'Goed!', { stat: `${teamS(w).fiches} fiches` }); }); later(duur + 2700, () => { S.duoStaat(w, '', 0.3); closeTerug('vraag'); }); } }
+    if (!rustig() && q.ronde === 'Finale') { const g = DUOS.filter((d) => goedVan(d.id)); if (g.length && !DUOS.some((d) => moetShot(q, d.id))) { const w = g[q.id % g.length].id; later(duur + 700, () => { S.duoStaat(w, 'ja', 0); closeUp(w, q.id % 2, 'Goed!', { stat: `${teamS(w).fiches} fiches` }); }); later(duur + 2700, () => { S.duoStaat(w, '', 0.3); closeTerug('vraag'); }); } }
     if (q.modus === 'bank') later(400, () => bankNa(sc));
     sr(uitlegVan(q) || 'Uitbetaald.');
   },
@@ -8980,7 +8973,7 @@ SC.vraag = {
     }
     if (sc.wachtOpBank === true) {
       const n = nakijken(q);
-      if (!n) { sc.wachtOpBank = false; closeTerug('vraag', 0, 'zoom'); this.onthulEnBetaal(sc, q); } else onderPil(bankTekst(n));
+      if (!n) { sc.wachtOpBank = false; if (document.querySelector('.is-close')) closeTerug('vraag', 0, 'zoom'); this.onthulEnBetaal(sc, q); } else onderPil(bankTekst(n));
     } else if (sc.betaald && q.modus === 'bank') bankNa(sc);
   },
   spatie(sc, f) {
