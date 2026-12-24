@@ -261,7 +261,8 @@ button { font: inherit; }
 /* ---------- lagen over het beeld ---------- */
 #kop { position: absolute; left: 64px; right: 64px; top: 30px; height: 96px; display: flex; align-items: center; justify-content: space-between; z-index: 6; transition: opacity .5s, transform .6s cubic-bezier(.2, .9, .3, 1); }
 #laag { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
-#laag a, #laag button { pointer-events: auto; }
+#laag a, #laag button, #laag .video-dek, #laag video { pointer-events: auto; }
+#laag video { cursor: pointer; background: #05060C; }
 .waas { position: absolute; inset: 0; pointer-events: none; }
 .waas.links { background: linear-gradient(90deg, rgba(1, 6, 9, .9) 0%, rgba(1, 6, 9, .72) 38%, rgba(1, 6, 9, 0) 70%); animation: zachtIn .7s both; }
 .waas.boven { background: linear-gradient(180deg, rgba(1, 6, 9, .82) 0%, rgba(1, 6, 9, .5) 40%, rgba(1, 6, 9, 0) 62%); animation: zachtIn .7s both; }
@@ -7495,7 +7496,7 @@ const fx = (() => {
   const el = document.createElement('div'); el.id = 'fx'; el.setAttribute('aria-hidden', 'true');
   el.innerHTML = '<div class="fx-sfeer"></div><div class="fx-hart"></div><div class="fx-alarm"></div><div class="fx-goud"></div><div class="fx-los" id="fx-los"></div>';
   stage.insertBefore(el, $('#roep'));
-  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 23-12 13:07</div>');
+  stage.insertAdjacentHTML('beforeend', '<div id="versie">versie 24-12 16:03</div>');
   const los = el.lastChild; let klokjes = [], drukKlok = 0, jackpotTot = 0, sfeerNu = null;
   const straks = (ms, fn) => { const id = setTimeout(fn, ms); klokjes.push(id); return id; };
   const blok = (html, ms) => { const d = document.createElement('div'); d.className = 'fx-blok'; d.innerHTML = html; los.appendChild(d); straks(ms, () => d.remove()); return d; };
@@ -8209,7 +8210,7 @@ function diaBinnen(q, rol) {
   const d = DIA[q.id], v = d.vlak, m = MEDIA[q.id];
   const vid = v && m ? (rol === 'antwoord' ? m.antwoord : rol === 'vraag' ? m.vraag || m.hoofd : null) : null;
   const plek = v ? `left:${v.x * 100}%;top:${v.y * 100}%;width:${v.w * 100}%;height:${v.h * 100}%` : '';
-  return `<img src="${d[rol]}" alt="">${vid && vid.video ? `<video src="${vid.url}" playsinline preload="auto" style="${plek}"></video>${rol === 'vraag' ? `<div class="video-dek" style="${plek}"><b>▶</b><span>Klik om de video te starten</span></div>` : ''}` : ''}`;
+  return `<img src="${d[rol]}" alt="">${vid && vid.video ? `<video src="${vid.url}" playsinline preload="auto" style="${plek}"></video>${rol === 'vraag' ? `<div class="video-dek" style="${plek}"><b>▶</b><span>Klik of druk op spatie om de video te starten</span></div>` : ''}` : ''}`;
 }
 function leesMap(files) {
   for (const f of files) {
@@ -8704,7 +8705,7 @@ function vraagHTML(q, stadium, groot, foto) {
   if (fin && groot) return `<div class="rekeningen">${EXTRA.finale.rekeningen.map(([n, b]) => `<div class="rekening${b === '?' ? ' is-open' : ''}"><span>${esc(n)}</span><b>${b === '?' ? '?' : esc(b) + ' Ft'}</b></div>`).join('')}</div>
     <p class="finale-vraag">${esc(vraagTekst(q))}</p>${EXTRA.finale.citaat ? `<p class="finale-citaat">${esc(EXTRA.finale.citaat)}</p>` : ''}${onder()}`;
   const m = groot ? mediaVan(q) : null;
-  if (m) return `<div class="groot-vak" id="media">${m.video ? `<video src="${m.url}" playsinline preload="auto"></video><div class="video-dek" style="inset:0"><b>▶</b><span>Klik om de video te starten</span></div>` : `<img src="${m.url}" alt="">`}</div><p class="groot-vraag">${esc(vraagTekst(q))}</p>${onder(q.modus === 'waarde' ? waardeHTML() : '')}`;
+  if (m) return `<div class="groot-vak" id="media">${m.video ? `<video src="${m.url}" playsinline preload="auto"></video><div class="video-dek" style="inset:0"><b>▶</b><span>Klik of druk op spatie om de video te starten</span></div>` : `<img src="${m.url}" alt="">`}</div><p class="groot-vraag">${esc(vraagTekst(q))}</p>${onder(q.modus === 'waarde' ? waardeHTML() : '')}`;
   const kaart = foto ? `<div class="vraag-rij met-dia"><div class="foto-kader is-dia"><img src="${foto}" alt=""></div>${vraagKaartHTML(q, true)}</div>` : vraagKaartHTML(q);
   return `${kaart}${onder(q.modus === 'waarde' ? waardeHTML() : '')}`;
 }
@@ -8750,11 +8751,33 @@ function popOp(sc, q, vanuitOpen) {
 }
 // Het antwoord in de popup: de antwoorddia (als die er is) en eronder het antwoord groot in een lint.
 // Meerkeuze: het goede vak licht op. Open vraag zonder dia: het antwoord verschijnt op de kaart zelf.
+// na het sluiten blijft het laatste beeld van de vraagvideo staan (hetzelfde element, dus zonder flits)
+function stilBeeld(oud) { const v = $('#pop video'); $$('#pop .video-dek').forEach((x) => x.remove()); if (v && oud && oud !== v) { oud.style.cssText = v.style.cssText; v.replaceWith(oud); oud.pause(); } }
+const heeftVideo = (q) => { const m = MEDIA[q.id]; return !!(DIA[q.id] && DIA[q.id].vlak && m && ((m.antwoord && m.antwoord.video) || (m.hoofd && m.hoofd.video))); };
+// het antwoord: de naam staat er en de hele video speelt, met geluid. Is hij klaar, dan volgt de uitbetaling (met → meteen).
+function popVideo(sc, q) {
+  const d = $('#pop .dia'); if (!d) return; const g = geldig(), t0 = performance.now(); let gestart = false;
+  const weg = g(() => SC.vraag.popWeg(sc, q)), start = g((v) => {
+    if (gestart || !d.isConnected) return; gestart = true; v.muted = false; v.loop = false;
+    v.addEventListener('ended', g(() => later(Math.max(1500, 7000 - (performance.now() - t0)), () => { if (v.ended || !v.isConnected) weg(); })));
+    v.addEventListener('error', g(() => later(4000, weg)), { once: true });
+    try { v.currentTime = 0; } catch (e) { /* nog niet geladen */ }
+    v.play().catch(() => { v.muted = true; v.play().catch(g(() => later(4000, weg))); });
+  });
+  later(75000, weg);
+  const m = MEDIA[q.id];
+  if (DIA[q.id].antwoord && m.antwoord && m.antwoord.video) {
+    // de nieuwe dia pas tonen als het eerste beeld er is
+    const bak = document.createElement('div'); bak.innerHTML = diaBinnen(q, 'antwoord'); const v = bak.querySelector('video');
+    const wissel = g(() => { if (gestart || !d.isConnected) return; d.replaceChildren(...bak.childNodes); d.classList.add('is-antwoord'); start(v); });
+    if (v.readyState >= 2) wissel(); else { v.addEventListener('loadeddata', wissel, { once: true }); later(2500, wissel); v.load(); }
+  } else { const v = d.querySelector('video'); if (v) later(350, () => start(v)); }
+}
 function popOnthul(sc, q) {
   const p = $('#pop'); if (!p || sc.pop !== 'vraag') return;
   sc.pop = 'antwoord'; antwoordGezien(q.id, true);
   const d = $('#pop .dia'), af = antwoordFoto(q), vak = $('#pop .pop-vak');
-  if (d && af) { d.innerHTML = diaBinnen(q, 'antwoord'); d.classList.add('is-antwoord'); }
+  if (heeftVideo(q)) popVideo(sc, q); else if (d && af) { d.innerHTML = diaBinnen(q, 'antwoord'); d.classList.add('is-antwoord'); }
   if (d || q.soort === 'getal') {
     $('#pop-lint').innerHTML = `<span class="lint-label">Het antwoord</span><b>${esc(q.antwoord || '')}</b>`;
     if (vak) { vak.style.animation = 'none'; void vak.offsetWidth; }   // zodat het verkleinen soepel loopt
@@ -8785,7 +8808,7 @@ SC.vraag = {
     else if (!c.animeer) { sc.wachtOpBank = false; sc.videoSpeelt = false; sc.videoKlaar = true; }
     else if (sc.pop == null) { sc.pop = 'vraag'; sc.popWeg = false; }   // live onthullen: vraag en antwoord in de grote popup
     if (f !== 'open') sc.stadium = 'vraag';
-    const resultaat = f === 'onthul' && c.animeer && !sc.videoKlaar && heeftAntwoordVideo(q);
+    const resultaat = false, vraagVideo = f === 'onthul' && c.animeer ? $('#pop video') : null;
     const rol = f === 'open' ? popRol(q, f, sc.stadium) : null;
     // de finale heeft een eigen pagina: het verhaal, de rekeningen en de vraag samen
     const finPagina = f === 'open' && sc.stadium === 'vraag' && q.ronde === 'Finale' && !!EXTRA.finale;
@@ -8810,7 +8833,7 @@ SC.vraag = {
       if (!rol && !resultaat && !finPagina && sc.stadium === 'vraag') { const alle = rondeVragen(q.ronde); S.schermen.vraag(`Vraag ${alle.indexOf(q) + 1} van ${alle.length}`, vraagTekst(q)); }
     }
     // dicht maar nog niet onthuld: de vraag blijft groot staan (na een resultaatvideo komt hij opnieuw binnen)
-    if (f === 'onthul' && !resultaat && sc.pop === 'vraag') popOp(sc, q, !(heeftAntwoordVideo(q) && sc.videoKlaar));
+    if (f === 'onthul' && !resultaat && sc.pop === 'vraag') { popOp(sc, q, true); stilBeeld(vraagVideo); }
     $('#laag').classList.toggle('na-pop', f === 'onthul' && sc.pop !== 'vraag' && sc.pop !== 'antwoord' && antwoordGezien(q.id));
     S.shot('vraag', c.nieuw ? 1.8 : 0.8);
     if (q.modus === 'waarde') waardeZet(q);
@@ -8874,7 +8897,7 @@ SC.vraag = {
     popOp(sc, q, false);   // staat hij er al, dan blijft hij gewoon staan
     sc.popWeg = false;
     this.onthul(sc, q, true);
-    later(SPAN + POP_HOUD, () => this.popWeg(sc, q));
+    if (!(heeftVideo(q) && $('#pop .dia'))) later(SPAN + POP_HOUD, () => this.popWeg(sc, q));
   },
   popWeg(sc, q) {
     if (sc.popWeg) return;
@@ -8935,7 +8958,7 @@ SC.vraag = {
     geluid.trom((SPAN - 100) / 1000); S.licht('spanning'); S.alleStaat('oeh'); fx.spanning(SPAN, mc); fiches(true);
     later(SPAN, () => { antwoord(); geluid.onthul(); geluid.boom(); flits(); S.schud(0.2); S.licht(goed.length ? 'goed' : 'fout'); later(2400, () => S.licht('show')); });
     later(SPAN + 700, () => {
-      plaques(); if (goed.length) { geluid.goed(); geluid.juich(2.4, 0.9); S.publiek(2); later(2600, () => S.publiek(0.7)); }
+      plaques(); if (goed.length) { geluid.goed(); if (!heeftVideo(q)) geluid.juich(2.4, 0.9); S.publiek(2); later(2600, () => S.publiek(0.7)); }
       if (DUOS.some((d) => (inzT(q.id, d.id) || {}).s === 'fout')) later(300, () => { geluid.fout(); if (!goed.length) geluid.oeh(); });
       reageer(q, true);
     });
@@ -8982,6 +9005,7 @@ SC.vraag = {
     if (f === 'open' && q.modus === 'waarde' && DB && DB.vraag_id === q.id && DB.fase === 'open' && DB.waarde > 1) {
       geluid.zoef(); host('quiz_host_waarde', { p_waarde: DB.waarde - 1 }).then(() => ververs()).catch((e) => melding(e.message)); return true;
     }
+    if (f === 'open' && sc.stadium === 'vraag' && $('#pop .video-dek')) { speelMedia(); return true; }
     if (f === 'onthul' && sc.videoSpeelt) { sc.videoSpeelt = false; sc.videoKlaar = true; this.toon(sc, f, { nieuw: false, animeer: true }); return true; }
     if (f === 'onthul' && sc.wachtOpBank) {
       // de bank kijkt nog na: één keer drukken waarschuwt, nog een keer gaat toch door
